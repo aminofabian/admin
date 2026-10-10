@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { endSessionOnUnauthorized } from '@/lib/auth/end-session-on-unauthorized';
 import { WEBSOCKET_BASE_URL } from '@/lib/constants/api';
 import { storage } from '@/lib/utils/storage';
 import { TOKEN_KEY } from '@/lib/constants/api';
@@ -743,9 +744,7 @@ export function useChatUsers({ adminId, enabled = true }: UseChatUsersParams): U
         });
 
         if (!response.ok) {
-          if (response.status === 401 || response.status === 403) {
-            // Match the WebSocket hook: an expired session should land on login
-            // rather than retrying silently every 10 seconds.
+          if (endSessionOnUnauthorized(response.status)) {
             setError('Session expired, please log in again');
           } else if (!isStale()) {
             setError(`Could not refresh the chat list (${response.status})`);

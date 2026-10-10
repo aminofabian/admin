@@ -7,8 +7,10 @@ import { TOKEN_KEY } from "@/lib/constants/api";
 import { storage } from "@/lib/utils/storage";
 import {
   ensureFreshAccessToken,
+  readAccessToken,
   redirectToLoginAfterAuthFailure,
 } from "@/lib/auth/ensure-fresh-access-token";
+import { isJwtExpired } from "@/lib/auth/jwt-exp";
 import { wsReconnectDelayMs } from "@/lib/ws/reconnect-backoff";
 import { recordWsAuthMetric } from "@/lib/ws/ws-auth-metrics";
 
@@ -22,6 +24,12 @@ const ABNORMAL_CLOSE = 1006;
 function isAuthCloseEvent(event: CloseEvent): boolean {
   if (AUTH_CLOSE_CODES.has(event.code)) return true;
   return /auth|token|forbidden|unauthor|expired|403/i.test(event.reason || "");
+}
+
+function storedAccessTokenIsUsable(): boolean {
+  const token = readAccessToken();
+  if (!token) return false;
+  return !isJwtExpired(token);
 }
 
 /** Stable map key: strip token so reconnects with a new JWT stay on the same connection. */
@@ -319,25 +327,35 @@ class WebSocketManager {
           return;
         }
 
-        managed.shouldReconnect = false;
-        recordWsAuthMetric("auth_close_login", {
-          endpoint: managed.key,
-          code: event.code,
+        if (!storedAccessTokenIsUsable()) {
+          managed.shouldReconnect = false;
+          recordWsAuthMetric("auth_close_login", {
+            endpoint: managed.key,
+            code: event.code,
+          });
+          managed.listeners.forEach((listener) => {
+            try {
+              listener.onAuthFailure?.();
+            } catch {
+              // ignore
+            }
+          });
+          redirectToLoginAfterAuthFailure();
+          this.closeConnection(managed.key);
+          return;
+        }
+
+        console.warn(
+          `⚠️ [WebSocket Manager] Auth close for ${managed.key} while the access token is still valid — backing off`,
+        );
+        void this.attemptReconnection(managed, finalConfig, {
+          logoutOnRefreshFailure: false,
         });
-        managed.listeners.forEach((listener) => {
-          try {
-            listener.onAuthFailure?.();
-          } catch {
-            // ignore
-          }
-        });
-        redirectToLoginAfterAuthFailure();
-        this.closeConnection(managed.key);
         return;
       }
 
-      // Failed handshake → 1006 with no prior onopen (HTTP 403 often looks like this).
-      // One refresh + reconnect. A second failed handshake stops; no backoff spam.
+      // Failed handshake → 1006 with no prior onopen.
+      // Refresh once, then back off. Do not log the operator out.
       if (
         event.code === ABNORMAL_CLOSE &&
         !managed.hasOpened &&
@@ -350,7 +368,7 @@ class WebSocketManager {
         void this.attemptReconnection(managed, finalConfig, {
           forceRefresh: true,
           immediate: true,
-          logoutOnRefreshFailure: true,
+          logoutOnRefreshFailure: false,
         });
         return;
       }
@@ -360,21 +378,12 @@ class WebSocketManager {
         !managed.hasOpened &&
         managed.authRefreshAttempted
       ) {
-        managed.shouldReconnect = false;
-        recordWsAuthMetric("auth_close_login", {
-          endpoint: managed.key,
-          code: event.code,
-          reason: "handshake_retry_stopped",
+        console.warn(
+          `⚠️ [WebSocket Manager] Handshake still failed after refresh for ${managed.key} — backing off`,
+        );
+        void this.attemptReconnection(managed, finalConfig, {
+          logoutOnRefreshFailure: false,
         });
-        managed.listeners.forEach((listener) => {
-          try {
-            listener.onAuthFailure?.();
-          } catch {
-            // ignore
-          }
-        });
-        redirectToLoginAfterAuthFailure();
-        this.closeConnection(managed.key);
         return;
       }
 
@@ -464,51 +473,81 @@ class WebSocketManager {
     const existing = this.reconnectTimeouts.get(managed.key);
     if (existing) clearTimeout(existing);
 
-    const hardLogout = options?.logoutOnRefreshFailure !== false;
-
     const timeoutId = setTimeout(() => {
       this.reconnectTimeouts.delete(managed.key);
-      void (async () => {
-        const token = await ensureFreshAccessToken({
-          force: options?.forceRefresh,
-        });
-
-        if (options?.forceRefresh && !token) {
-          if (hardLogout) {
-            managed.shouldReconnect = false;
-            recordWsAuthMetric("auth_close_login", {
-              endpoint: managed.key,
-              reason: "refresh_null",
-            });
-            managed.listeners.forEach((listener) => {
-              try {
-                listener.onAuthFailure?.();
-              } catch {
-                // ignore
-              }
-            });
-            redirectToLoginAfterAuthFailure();
-            this.closeConnection(managed.key);
-            return;
-          }
-          // Soft recovery (handshake 1006): keep trying with network backoff.
-          void this.attemptReconnection(managed, config);
-          return;
-        }
-
-        const nextUrl = withAccessToken(
-          managed.key,
-          token || storage.get(TOKEN_KEY),
-        );
-        managed.url = nextUrl;
-        managed.ws = this.createWebSocket(nextUrl);
-        managed.isConnecting = true;
-        this.setupWebSocket(managed, config);
-        this.setupConnectionTimeout(managed, config);
-      })();
+      void this.reconnectSocket(managed, config, options);
     }, finalDelay);
 
     this.reconnectTimeouts.set(managed.key, timeoutId);
+  }
+
+  private async reconnectSocket(
+    managed: ManagedWebSocket,
+    config: Required<WebSocketConfig>,
+    options?: {
+      forceRefresh?: boolean;
+      logoutOnRefreshFailure?: boolean;
+    },
+  ): Promise<void> {
+    const hardLogout = options?.logoutOnRefreshFailure !== false;
+    try {
+      const token = await ensureFreshAccessToken({
+        force: options?.forceRefresh,
+      });
+      if (options?.forceRefresh && !token) {
+        this.handleMissingToken(managed, config, hardLogout);
+        return;
+      }
+      this.openSocket(managed, config, token || storage.get(TOKEN_KEY));
+    } catch {
+      this.handleMissingToken(
+        managed,
+        config,
+        hardLogout && Boolean(options?.forceRefresh),
+      );
+    }
+  }
+
+  private handleMissingToken(
+    managed: ManagedWebSocket,
+    config: Required<WebSocketConfig>,
+    hardLogout: boolean,
+  ): void {
+    if (!hardLogout) {
+      void this.attemptReconnection(managed, config, {
+        logoutOnRefreshFailure: false,
+      });
+      return;
+    }
+
+    managed.shouldReconnect = false;
+    recordWsAuthMetric("auth_close_login", {
+      endpoint: managed.key,
+      reason: "refresh_null",
+    });
+    managed.listeners.forEach((listener) => {
+      try {
+        listener.onAuthFailure?.();
+      } catch {
+        // ignore
+      }
+    });
+    redirectToLoginAfterAuthFailure();
+    this.closeConnection(managed.key);
+  }
+
+  private openSocket(
+    managed: ManagedWebSocket,
+    config: Required<WebSocketConfig>,
+    token: string | null,
+  ): void {
+    managed.hasOpened = false;
+    const nextUrl = withAccessToken(managed.key, token);
+    managed.url = nextUrl;
+    managed.ws = this.createWebSocket(nextUrl);
+    managed.isConnecting = true;
+    this.setupWebSocket(managed, config);
+    this.setupConnectionTimeout(managed, config);
   }
 
   /**

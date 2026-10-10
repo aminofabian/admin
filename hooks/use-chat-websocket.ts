@@ -5,6 +5,7 @@ import {
   WEBSOCKET_BASE_URL,
   TOKEN_KEY,
 } from "@/lib/constants/api";
+import { endSessionOnUnauthorized } from "@/lib/auth/end-session-on-unauthorized";
 import { storage } from "@/lib/utils/storage";
 import { useAuth } from "@/providers/auth-provider";
 import { USER_ROLES } from "@/lib/constants/roles";
@@ -501,13 +502,7 @@ export function useChatWebSocket({
             error: errorText.substring(0, 200),
           });
 
-          if (response.status === 401 || response.status === 403) {
-            console.error("🚨 Authentication failed - redirecting to login");
-            storage.clear();
-            if (typeof window !== "undefined") {
-              window.location.replace("/login");
-            }
-          }
+          endSessionOnUnauthorized(response.status);
 
           return null;
         }
@@ -703,13 +698,7 @@ export function useChatWebSocket({
           error: errorText.substring(0, 200),
         });
 
-        if (response.status === 401 || response.status === 403) {
-          console.error("🚨 Authentication failed - redirecting to login");
-          storage.clear();
-          if (typeof window !== "undefined") {
-            window.location.replace("/login");
-          }
-        }
+        endSessionOnUnauthorized(response.status);
         return;
       }
 
@@ -1411,13 +1400,13 @@ export function useChatWebSocket({
         });
 
         if (!response.ok) {
-          if (response.status === 401 || response.status === 403) {
-            console.error("🚨 Authentication failed - redirecting to login");
-            storage.clear();
-            if (typeof window !== "undefined") {
-              window.location.replace("/login");
-            }
+          if (endSessionOnUnauthorized(response.status)) {
             return false;
+          }
+          if (response.status === 401 || response.status === 403) {
+            throw new Error(
+              `Failed to send message: ${response.status} ${response.statusText}`,
+            );
           }
 
           // Retry on server errors (5xx) or network errors

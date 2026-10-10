@@ -1,6 +1,6 @@
 import { TOKEN_KEY, REFRESH_TOKEN_KEY } from '@/lib/constants/api';
 import { storage } from '@/lib/utils/storage';
-import { isJwtNearExpiry } from '@/lib/auth/jwt-exp';
+import { getJwtTimeRemainingMs, isJwtExpired, isJwtNearExpiry } from '@/lib/auth/jwt-exp';
 import { recordWsAuthMetric } from '@/lib/ws/ws-auth-metrics';
 
 /** Refresh when fewer than 3 minutes remain on the access JWT. */
@@ -22,9 +22,9 @@ export async function refreshAccessToken(): Promise<string | null> {
   recordWsAuthMetric('refresh_attempted');
   refreshInFlight = (async () => {
     try {
-      const refresh = storage.get(REFRESH_TOKEN_KEY);
-      if (!refresh) {
-        recordWsAuthMetric('refresh_failed', { reason: 'no_refresh_token' });
+      const current = readAccessToken();
+      if (!current) {
+        recordWsAuthMetric('refresh_failed', { reason: 'no_access_token' });
         return null;
       }
 
@@ -33,8 +33,8 @@ export async function refreshAccessToken(): Promise<string | null> {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
+          Authorization: `Bearer ${current}`,
         },
-        body: JSON.stringify({ refresh }),
       });
 
       if (!response.ok) {
@@ -71,8 +71,9 @@ export async function refreshAccessToken(): Promise<string | null> {
 }
 
 /**
- * Ensure the access token used for WS `?token=` is valid.
- * Refreshes when near expiry (or when `force` is set).
+ * Access token for `wss://...?token=`.
+ * Refreshes when the JWT is expired, inside the freshness window, or when `force` is set.
+ * A failed refresh keeps a still-valid access token.
  */
 export async function ensureFreshAccessToken(options?: {
   force?: boolean;
@@ -82,15 +83,26 @@ export async function ensureFreshAccessToken(options?: {
   if (!current) return null;
 
   const threshold = options?.thresholdMs ?? WS_TOKEN_REFRESH_THRESHOLD_MS;
+  const expired = isJwtExpired(current);
   const needsRefresh =
-    options?.force === true || isJwtNearExpiry(current, threshold);
+    options?.force === true || expired || isJwtNearExpiry(current, threshold);
 
   if (!needsRefresh) {
     return current;
   }
 
   const refreshed = await refreshAccessToken();
-  return refreshed || (options?.force ? null : current);
+  if (refreshed) {
+    const remaining = getJwtTimeRemainingMs(refreshed);
+    if (remaining != null && remaining <= 0) {
+      recordWsAuthMetric('refresh_failed', { reason: 'still_expired' });
+      return null;
+    }
+    return refreshed;
+  }
+
+  if (expired) return null;
+  return current;
 }
 
 /** Clear tokens and send the operator to login (WS auth failure). */

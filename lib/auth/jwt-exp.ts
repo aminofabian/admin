@@ -28,6 +28,12 @@ export function getJwtTimeRemainingMs(token: string | null | undefined): number 
   return expMs - Date.now();
 }
 
+export function isJwtExpired(token: string | null | undefined): boolean {
+  const remaining = getJwtTimeRemainingMs(token);
+  if (remaining == null) return false;
+  return remaining <= 0;
+}
+
 export function isJwtNearExpiry(
   token: string | null | undefined,
   thresholdMs: number,
