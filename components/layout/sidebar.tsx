@@ -252,6 +252,8 @@ const GameActivityAnalyticsIcon = () => (
   </svg>
 );
 
+const SETTINGS_PATH = '/dashboard/settings';
+
 const MENU_CATEGORIES: MenuCategory[] = [
   {
     name: 'Dashboard',
@@ -285,21 +287,6 @@ const MENU_CATEGORIES: MenuCategory[] = [
     icon: <PaymentSettingsIcon />,
     roles: [USER_ROLES.SUPERADMIN],
     href: '/dashboard/settings/payment',
-  },
-  {
-    name: 'Players',
-    icon: <PlayerIcon />,
-    roles: [USER_ROLES.SUPERADMIN],
-    href: '/dashboard/players',
-  },
-  {
-    name: 'History',
-    icon: <HistoryIcon />,
-    roles: [USER_ROLES.SUPERADMIN],
-    submenu: [
-      { name: 'Transactions', href: '/dashboard/history/transactions', icon: <HistoryTransactionIcon /> },
-      { name: 'Game Activities', href: '/dashboard/history/game-activities', icon: <HistoryGameActivityIcon /> },
-    ],
   },
   // Admin/Other roles menu items
   {
@@ -698,6 +685,10 @@ export function Sidebar({ onClose, isCollapsed = false, onToggleCollapse }: Side
     ? MENU_CATEGORIES.filter((cat) => cat.roles.includes(user.role))
     : MENU_CATEGORIES;
 
+  const isUnderSettings = pathname === SETTINGS_PATH || pathname.startsWith(`${SETTINGS_PATH}/`);
+  const isOwnedByMenuItem = filteredCategories.some((category) => category.href === pathname);
+  const isSettingsActive = isUnderSettings && !isOwnedByMenuItem;
+
   const handleLogout = () => {
     logout();
     onClose?.();
@@ -826,7 +817,7 @@ export function Sidebar({ onClose, isCollapsed = false, onToggleCollapse }: Side
 
       {/* Footer */}
       {!isCollapsed && (
-        <div className="border-t border-border/50 p-6 space-y-3">
+        <div className="border-t border-border/50 px-4 py-4 space-y-2">
           {/* Chat Link - Hidden for superadmin and agent */}
           {user?.role !== USER_ROLES.SUPERADMIN &&
            user?.role !== USER_ROLES.AGENT && (
@@ -854,6 +845,20 @@ export function Sidebar({ onClose, isCollapsed = false, onToggleCollapse }: Side
                   {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
                 </span>
               )}
+            </Link>
+          )}
+
+          {user?.role === USER_ROLES.SUPERADMIN && (
+            <Link
+              href={SETTINGS_PATH}
+              onClick={onClose}
+              className={`w-full flex items-center gap-3 px-6 py-3 text-sm font-medium rounded-lg transition-colors ${isSettingsActive
+                  ? 'bg-primary/10 text-primary font-semibold shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                }`}
+            >
+              <SettingsIcon />
+              <span>Settings</span>
             </Link>
           )}
 
