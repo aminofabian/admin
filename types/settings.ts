@@ -77,7 +77,9 @@ export interface AffiliateDefaultSettings {
 export interface ReferralSettings {
   id: number;
   is_enabled: boolean;
+  referrer_bonus_type: BonusType;
   referrer_bonus_percentage: string;
+  referrer_bonus_fixed_amount: string;
   referrer_bonus_cap: string;
   referred_player_bonus_amount: string;
   created: string;
@@ -86,7 +88,9 @@ export interface ReferralSettings {
 
 export interface UpdateReferralSettingsRequest {
   is_enabled?: boolean;
+  referrer_bonus_type?: BonusType;
   referrer_bonus_percentage?: number;
+  referrer_bonus_fixed_amount?: number;
   referrer_bonus_cap?: number;
   referred_player_bonus_amount?: number;
 }
@@ -95,7 +99,9 @@ export interface ReferralPlayerOverride {
   id: number;
   player: number;
   player_username?: string;
+  referrer_bonus_type: BonusType;
   referrer_bonus_percentage: string;
+  referrer_bonus_fixed_amount: string;
   referred_player_bonus_amount: string;
   created?: string;
   modified?: string;
@@ -103,7 +109,9 @@ export interface ReferralPlayerOverride {
 
 export interface SaveReferralPlayerOverrideRequest {
   player: number;
-  referrer_bonus_percentage: number;
+  referrer_bonus_type: BonusType;
+  referrer_bonus_percentage?: number;
+  referrer_bonus_fixed_amount?: number;
   referred_player_bonus_amount: number;
 }
 
