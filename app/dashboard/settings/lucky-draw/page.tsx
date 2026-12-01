@@ -368,17 +368,6 @@ function SettingsEditor({
           <input
             type="checkbox"
             disabled={disabled}
-            checked={draft.allow_multiple_wins_same_player}
-            onChange={(e) =>
-              update({ allow_multiple_wins_same_player: e.target.checked })
-            }
-          />
-          Repeat wins
-        </label>
-        <label className="flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
-          <input
-            type="checkbox"
-            disabled={disabled}
             checked={draft.prize_auto_credit}
             onChange={(e) => update({ prize_auto_credit: e.target.checked })}
           />
