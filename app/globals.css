@@ -806,6 +806,19 @@ select {
   animation: slideLeft linear infinite;
 }
 
+@keyframes prize-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-prize-drawer-in {
+  animation: prize-drawer-in 220ms ease-out;
+}
+
 /* Chat message delete — dissipates into air */
 @keyframes chat-message-dissipate {
   0% {
