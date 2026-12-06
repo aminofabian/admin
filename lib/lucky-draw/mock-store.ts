@@ -292,10 +292,7 @@ export const luckyDrawMock = {
       };
     }
 
-    const equalShare =
-      prizeMode === 'equal'
-        ? (Number(prizeTotal) / Math.max(1, winnerCount)).toFixed(2)
-        : '0.00';
+    const eachAmount = prizeMode === 'equal' ? Number(prizeTotal).toFixed(2) : '0.00';
     const autoCredit = store.settings.prize_auto_credit;
     const now = new Date();
 
@@ -304,7 +301,7 @@ export const luckyDrawMock = {
       position: i + 1,
       player_id: 2000 + i,
       player_username: `winner_${i + 1}`,
-      prize_amount: prizeMode === 'individual' ? prizeAmounts[i] ?? '0.00' : equalShare,
+      prize_amount: prizeMode === 'individual' ? prizeAmounts[i] ?? '0.00' : eachAmount,
       prize_status: (autoCredit ? 'credited' : 'pending') as 'credited' | 'pending',
     }));
 

@@ -98,13 +98,12 @@ function prizeStory(mode: PrizeMode, total: string, winners: number, amounts: st
       note: winners === 1 ? '1st place' : 'By place',
     };
   }
-  const pool = Number(total);
-  if (!pool) return { figure: 'No prize', value: count, note: 'Equal split' };
-  if (winners <= 1) return { figure: money(total), value: '1', note: 'Equal split' };
+  const each = Number(total);
+  if (!each) return { figure: 'No prize', value: count, note: 'Each winner' };
   return {
-    figure: money(pool / winners),
+    figure: money(total),
     value: count,
-    note: `${money(total)} pool`,
+    note: winners === 1 ? '1 winner' : 'Each winner',
   };
 }
 
@@ -283,15 +282,15 @@ function PrizeDrawer({
 
   if (!mounted || !open) return null;
 
-  const pool = Number(total);
+  const each = Number(total);
   const purchasesEarn = Number(spend) > 0 && awarded > 0;
   const preview =
     mode === 'equal'
-      ? !pool
-        ? 'Add a pool and it is shared across every winner.'
+      ? !each
+        ? 'Add what each winner receives.'
         : winners <= 1
-          ? `${money(total)} goes to the one winner.`
-          : `Each of ${winners} winners receives ${money(pool / winners)}.`
+          ? `${money(total)} goes to the winner.`
+          : `Each of ${winners} winners receives ${money(total)}.`
       : winners <= 1
         ? 'Set what 1st place receives.'
         : `Set a different amount for each of the ${winners} places.`;
@@ -341,9 +340,9 @@ function PrizeDrawer({
           </div>
 
           <fieldset className="divide-y divide-gray-100 border-0 p-0 dark:divide-gray-800">
-            <legend className="mb-1 text-sm font-medium text-gray-950 dark:text-gray-50">How the prize is split</legend>
+            <legend className="mb-1 text-sm font-medium text-gray-950 dark:text-gray-50">How winners are paid</legend>
             {([
-              ['equal', 'Equal', 'One pool, divided across every winner.'],
+              ['equal', 'Equal', 'The same amount for every winner.'],
               ['individual', 'By place', 'A different amount for 1st, 2nd, and the rest.'],
             ] as const).map(([option, label, detail]) => {
               const selected = mode === option;
@@ -376,7 +375,7 @@ function PrizeDrawer({
 
           {mode === 'equal' ? (
             <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-gray-950 dark:text-gray-50">Prize pool</span>
+              <span className="mb-1.5 block text-sm font-medium text-gray-950 dark:text-gray-50">Each winner</span>
               <input
                 inputMode="decimal"
                 disabled={saving}
