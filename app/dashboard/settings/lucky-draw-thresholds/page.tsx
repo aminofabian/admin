@@ -60,18 +60,18 @@ export default function LuckyDrawThresholdsPage() {
   if (!draft) return <LoadingState />;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 pb-12">
+    <div className="mx-auto max-w-5xl space-y-6 pb-28 lg:pb-16">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-50">Thresholds</h1>
-          <p className="mt-1 max-w-xl text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-950 dark:text-gray-50">Thresholds</h1>
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-gray-500 dark:text-gray-400">
             Gates for running a draw before it is scheduled. They apply to every company.
           </p>
         </div>
         <div className="flex items-center gap-4">
           <Link
             href="/dashboard/settings/lucky-draw"
-            className="text-sm font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
+            className="inline-flex items-center rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
           >
             Lucky Draw
           </Link>
@@ -101,7 +101,7 @@ export default function LuckyDrawThresholdsPage() {
       </section>
 
       <section className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-700/80">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Weekly</h3>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-700/70 dark:text-slate-200">
@@ -135,7 +135,7 @@ export default function LuckyDrawThresholdsPage() {
             />
           </div>
         </div>
-        <div className="rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-700/80">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Monthly</h3>
             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">

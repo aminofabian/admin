@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Ticket } from 'lucide-react';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Minus, Plus, Ticket, X } from 'lucide-react';
 import { Button, Switch } from '@/components/ui';
 import type {
   DrawType,
@@ -11,29 +12,27 @@ import type {
 } from '@/types/lucky-draw';
 import { MANUAL_DRAW_BLOCK_COPY } from '@/types/lucky-draw';
 
+const MAX_WINNERS = 20;
+
 const THEME = {
   weekly: {
     name: 'Weekly',
     metal: 'Silver',
-    every: 'Draws every 7 days',
-    wash: 'bg-gradient-to-br from-slate-100 via-white to-white dark:from-slate-800/70 dark:via-gray-800 dark:to-gray-800',
-    rule: 'bg-slate-300 dark:bg-slate-500',
-    chip: 'bg-white/80 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-600',
-    icon: 'bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-600',
+    every: 'Every 7 days',
+    mark: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-200',
+    metalClass: 'text-gray-500 dark:text-gray-400',
   },
   monthly: {
     name: 'Monthly',
     metal: 'Gold',
-    every: 'Draws every 30 days',
-    wash: 'bg-gradient-to-br from-amber-50 via-white to-white dark:from-amber-950/40 dark:via-gray-800 dark:to-gray-800',
-    rule: 'bg-amber-300 dark:bg-amber-500',
-    chip: 'bg-white/80 text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-100 dark:ring-amber-800',
-    icon: 'bg-white text-amber-700 shadow-sm ring-1 ring-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-800',
+    every: 'Every 30 days',
+    mark: 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200',
+    metalClass: 'text-amber-800/80 dark:text-amber-200/80',
   },
 } as const;
 
 const fieldClass =
-  'h-9 rounded-lg border border-gray-200 bg-white px-2.5 text-sm tabular-nums text-gray-900 outline-none transition-shadow focus:border-gray-400 focus:ring-2 focus:ring-gray-900/10 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 dark:focus:border-gray-400 dark:focus:ring-white/10';
+  'h-9 rounded-lg border border-gray-200 bg-white px-3 text-sm tabular-nums text-gray-900 outline-none transition-colors placeholder:text-gray-300 focus:border-gray-400 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 dark:focus:border-gray-500';
 
 function money(raw: string | number) {
   const value = typeof raw === 'number' ? raw : Number(raw);
@@ -91,18 +90,38 @@ function placeLabel(index: number) {
 function prizeStory(mode: PrizeMode, total: string, winners: number, amounts: string[]) {
   if (mode === 'individual') {
     const top = Number(amounts[0] || 0);
-    if (!top) return { figure: 'No prize', caption: 'Set each place below' };
+    if (!top) return { figure: 'No prize', caption: 'Set each place in Edit' };
     return {
       figure: money(amounts[0]),
       caption: winners === 1 ? '1st place' : `1st of ${winners} places`,
     };
   }
   const pool = Number(total);
-  if (!pool) return { figure: 'No prize', caption: 'Add a prize pool below' };
+  if (!pool) return { figure: 'No prize', caption: 'Add a prize pool in Edit' };
   if (winners <= 1) return { figure: money(total), caption: 'One winner takes it' };
   return {
     figure: money(pool / winners),
     caption: `Each of ${winners} · ${money(total)} pool`,
+  };
+}
+
+function editSummary(mode: PrizeMode, total: string, winners: number, amounts: string[]) {
+  if (mode === 'equal') {
+    const pool = Number(total);
+    const title = winners === 1 ? '1 winner' : `${winners} winners`;
+    if (!pool) return { title, detail: 'Equal split · no pool yet' };
+    if (winners <= 1) return { title, detail: `${money(total)} for the winner` };
+    return { title, detail: `${money(pool / winners)} each · ${money(total)} pool` };
+  }
+  const places = amounts.slice(0, winners).map((amount, index) => {
+    const value = Number(amount);
+    return `${placeLabel(index)} ${value ? money(amount) : '—'}`;
+  });
+  const shown = places.slice(0, 3).join('  ·  ');
+  const more = winners > 3 ? `  ·  +${winners - 3}` : '';
+  return {
+    title: winners === 1 ? '1 place' : `${winners} places`,
+    detail: `${shown || 'Set each place'}${more}`,
   };
 }
 
@@ -141,17 +160,281 @@ function keysFor(drawType: DrawType): DrawKey {
 
 function Gate({ label, have, need }: { label: string; have: number; need: number }) {
   const met = have >= need;
+  const pct = Math.min(100, Math.round((have / Math.max(1, need)) * 100));
   return (
-    <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="flex items-center gap-2 text-gray-600 dark:text-gray-300">
-        <span className={`h-1.5 w-1.5 rounded-full ${met ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600'}`} />
-        {label}
-      </span>
-      <span className={`tabular-nums ${met ? 'text-emerald-700 dark:text-emerald-300' : 'text-gray-900 dark:text-gray-100'}`}>
-        {have.toLocaleString()}
-        <span className="font-normal text-gray-400"> / {need.toLocaleString()}</span>
-      </span>
+    <div>
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="text-gray-500 dark:text-gray-400">{label}</span>
+        <span className={`tabular-nums ${met ? 'text-emerald-700 dark:text-emerald-300' : 'text-gray-900 dark:text-gray-100'}`}>
+          {have.toLocaleString()}
+          <span className="text-gray-400"> / {need.toLocaleString()}</span>
+        </span>
+      </div>
+      <div className="mt-1.5 h-px bg-gray-100 dark:bg-gray-700">
+        <div className={`h-px ${met ? 'bg-emerald-500' : 'bg-gray-400 dark:bg-gray-500'}`} style={{ width: `${pct}%` }} />
+      </div>
     </div>
+  );
+}
+
+function Stepper({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: number;
+  disabled: boolean;
+  onChange: (next: number) => void;
+}) {
+  const buttonClass =
+    'flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800';
+  return (
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        className={buttonClass}
+        aria-label="Fewer winners"
+        disabled={disabled || value <= 1}
+        onClick={() => onChange(value - 1)}
+      >
+        <Minus className="h-3.5 w-3.5" strokeWidth={1.75} />
+      </button>
+      <span className="w-6 text-center text-sm font-semibold tabular-nums text-gray-950 dark:text-gray-50">{value}</span>
+      <button
+        type="button"
+        className={buttonClass}
+        aria-label="More winners"
+        disabled={disabled || value >= MAX_WINNERS}
+        onClick={() => onChange(value + 1)}
+      >
+        <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+      </button>
+    </div>
+  );
+}
+
+function PrizeDrawer({
+  open,
+  titleId,
+  theme,
+  winners,
+  mode,
+  total,
+  amounts,
+  spend,
+  awarded,
+  saving,
+  onClose,
+  onWinners,
+  onMode,
+  onTotal,
+  onAmount,
+  onSpend,
+  onAwarded,
+}: {
+  open: boolean;
+  titleId: string;
+  theme: (typeof THEME)[DrawType];
+  winners: number;
+  mode: PrizeMode;
+  total: string;
+  amounts: string[];
+  spend: string;
+  awarded: number;
+  saving: boolean;
+  onClose: () => void;
+  onWinners: (count: number) => void;
+  onMode: (mode: PrizeMode) => void;
+  onTotal: (value: string) => void;
+  onAmount: (index: number, value: string) => void;
+  onSpend: (value: string) => void;
+  onAwarded: (value: number) => void;
+}) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose]);
+
+  if (!mounted || !open) return null;
+
+  const pool = Number(total);
+  const purchasesEarn = Number(spend) > 0 && awarded > 0;
+  const preview =
+    mode === 'equal'
+      ? !pool
+        ? 'Add a pool and it is shared across every winner.'
+        : winners <= 1
+          ? `${money(total)} goes to the one winner.`
+          : `Each of ${winners} winners receives ${money(pool / winners)}.`
+      : winners <= 1
+        ? 'Set what 1st place receives.'
+        : `Set a different amount for each of the ${winners} places.`;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[80]">
+      <button
+        type="button"
+        aria-label="Close"
+        className="absolute inset-0 bg-gray-950/25"
+        onClick={onClose}
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="animate-prize-drawer-in absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900"
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-5 py-5 dark:border-gray-800">
+          <div>
+            <p className={`text-xs ${theme.metalClass}`}>{theme.metal}</p>
+            <h2 id={titleId} className="mt-1 text-lg font-semibold tracking-tight text-gray-950 dark:text-gray-50">
+              {theme.name} winners
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-gray-100"
+          >
+            <X className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-8 overflow-y-auto px-5 py-6">
+          <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{preview}</p>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-gray-950 dark:text-gray-50">How many win</p>
+              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                {winners === 1 ? 'A single place' : `${winners} places`}
+              </p>
+            </div>
+            <Stepper value={winners} disabled={saving} onChange={onWinners} />
+          </div>
+
+          <fieldset className="divide-y divide-gray-100 border-0 p-0 dark:divide-gray-800">
+            <legend className="mb-1 text-sm font-medium text-gray-950 dark:text-gray-50">How the prize is split</legend>
+            {([
+              ['equal', 'Equal', 'One pool, divided across every winner.'],
+              ['individual', 'By place', 'A different amount for 1st, 2nd, and the rest.'],
+            ] as const).map(([option, label, detail]) => {
+              const selected = mode === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => onMode(option)}
+                  className="flex w-full items-start gap-3 py-3 text-left disabled:opacity-50"
+                >
+                  <span
+                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                      selected
+                        ? 'border-gray-950 dark:border-gray-100'
+                        : 'border-gray-300 dark:border-gray-600'
+                    }`}
+                    aria-hidden
+                  >
+                    {selected && <span className="h-1.5 w-1.5 rounded-full bg-gray-950 dark:bg-gray-100" />}
+                  </span>
+                  <span>
+                    <span className="block text-sm text-gray-950 dark:text-gray-50">{label}</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-gray-500 dark:text-gray-400">{detail}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </fieldset>
+
+          {mode === 'equal' ? (
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium text-gray-950 dark:text-gray-50">Prize pool</span>
+              <input
+                inputMode="decimal"
+                disabled={saving}
+                value={total}
+                className={`${fieldClass} w-full`}
+                onChange={(event) => onTotal(event.target.value)}
+              />
+            </label>
+          ) : (
+            <div>
+              <p className="text-sm font-medium text-gray-950 dark:text-gray-50">Each place</p>
+              <div className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
+                {Array.from({ length: winners }, (_, index) => (
+                  <label key={`place-${index}`} className="flex items-center gap-3 py-2.5">
+                    <span className="w-8 shrink-0 text-xs tabular-nums text-gray-400">{placeLabel(index)}</span>
+                    <input
+                      inputMode="decimal"
+                      disabled={saving}
+                      value={amounts[index] ?? ''}
+                      aria-label={`${placeLabel(index)} place prize`}
+                      placeholder="0"
+                      className={`${fieldClass} min-w-0 flex-1`}
+                      onChange={(event) => onAmount(index, event.target.value)}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <p className="text-sm font-medium text-gray-950 dark:text-gray-50">Tickets from a purchase</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+              <span>Spend</span>
+              <input
+                inputMode="decimal"
+                disabled={saving}
+                value={spend}
+                aria-label={`${theme.metal} purchase amount`}
+                className={`${fieldClass} w-24`}
+                onChange={(event) => onSpend(event.target.value)}
+              />
+              <span>awards</span>
+              <input
+                type="number"
+                min={0}
+                disabled={saving}
+                value={awarded}
+                aria-label={`${theme.metal} tickets awarded`}
+                className={`${fieldClass} w-16`}
+                onChange={(event) => onAwarded(Math.max(0, Number(event.target.value) || 0))}
+              />
+              <span>{theme.metal.toLowerCase()} {awarded === 1 ? 'ticket' : 'tickets'}</span>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+              {purchasesEarn
+                ? `A ${money(spend)} purchase adds ${awarded} ${theme.metal.toLowerCase()} ${awarded === 1 ? 'ticket' : 'tickets'}. Prize Wheel spins can award them too.`
+                : `Purchases do not earn ${theme.metal.toLowerCase()} tickets. They come from the Prize Wheel.`}
+            </p>
+          </div>
+        </div>
+
+        <div className="border-t border-gray-100 px-5 py-4 dark:border-gray-800">
+          <Button type="button" className="w-full" onClick={onClose}>
+            Done
+          </Button>
+          <p className="mt-2 text-center text-xs text-gray-400">Use Save changes on the page to keep this.</p>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -182,6 +465,8 @@ export function LuckyDrawDesk({
   const enabled = source ? Boolean(source[keys.enabled]) : true;
   const cycle = cycleStatus?.cycle ?? null;
   const manual = cycleStatus?.manual_draw;
+  const titleId = useId();
+  const [editing, setEditing] = useState(false);
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -194,14 +479,23 @@ export function LuckyDrawDesk({
   const total = source ? String(source[keys.total] ?? '') : '';
   const amounts = source ? (source[keys.amounts] as string[]) : [];
   const story = prizeStory(mode, total, winners, amounts);
+  const summary = editSummary(mode, total, winners, amounts);
   const left = cycle ? timeLeft(cycle.scheduled_draw_at) : null;
   const spend = source ? String(source[keys.threshold] ?? '') : '0';
   const awarded = source ? Number(source[keys.tickets]) || 0 : 0;
-  const purchasesEarn = Number(spend) > 0 && awarded > 0;
+
+  const closeEditor = useCallback(() => setEditing(false), []);
 
   const patch = (partial: Partial<LuckyDrawCompanySettings>) => {
     if (!draft) return;
     onChange({ ...draft, ...partial });
+  };
+
+  const setWinnerCount = (count: number) => {
+    const n = Math.min(MAX_WINNERS, Math.max(1, count));
+    const next = [...amounts];
+    while (next.length < n) next.push('');
+    patch({ [keys.winners]: n, [keys.amounts]: next.slice(0, n) });
   };
 
   const extraReasons = (manual?.block_reasons ?? []).filter(
@@ -209,20 +503,19 @@ export function LuckyDrawDesk({
   );
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-      <div className={`h-1 ${theme.rule}`} />
-      <div className={`${theme.wash} px-4 py-4 sm:px-5`}>
+    <article className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+      <div className="px-5 pb-5 pt-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${theme.icon}`}>
-              <Ticket className="h-5 w-5" aria-hidden />
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${theme.mark}`}>
+              <Ticket className="h-4 w-4" strokeWidth={1.75} aria-hidden />
             </span>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-semibold text-gray-900 dark:text-gray-50">{theme.name}</h2>
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${theme.chip}`}>{theme.metal}</span>
-              </div>
-              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{theme.every}</p>
+              <h2 className="text-[15px] font-semibold tracking-tight text-gray-950 dark:text-gray-50">{theme.name}</h2>
+              <p className={`mt-0.5 text-xs ${theme.metalClass}`}>
+                {theme.metal}
+                <span className="text-gray-400"> · {theme.every}</span>
+              </p>
             </div>
           </div>
           {draft && (
@@ -236,48 +529,47 @@ export function LuckyDrawDesk({
           )}
         </div>
 
-        <div className="mt-5 flex items-end justify-between gap-4">
+        <div className="mt-6 flex items-end justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Prize</p>
-            <p className={`mt-1 text-3xl font-semibold tracking-tight tabular-nums ${story.figure === 'No prize' ? 'text-gray-400' : 'text-gray-900 dark:text-gray-50'}`}>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Prize</p>
+            <p className={`mt-1 text-3xl font-semibold leading-none tracking-tight tabular-nums ${story.figure === 'No prize' ? 'text-gray-300 dark:text-gray-600' : 'text-gray-950 dark:text-gray-50'}`}>
               {story.figure}
             </p>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
               {enabled ? story.caption : 'Off. Players are not entered until you turn this on.'}
             </p>
           </div>
           {enabled && left && (
             <div className="shrink-0 text-right">
-              <p className="text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-50">{left.primary}</p>
+              <p className="text-sm font-medium tabular-nums text-gray-950 dark:text-gray-50">{left.primary}</p>
               <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{left.secondary}</p>
             </div>
           )}
         </div>
 
         {enabled && cycle && (
-          <dl className="mt-4 grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-white/80 px-3 py-2.5 ring-1 ring-black/5 dark:bg-gray-900/40 dark:ring-white/10">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-400">In the draw</dt>
-              <dd className="mt-0.5 text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">
+          <div className="mt-6 flex gap-8">
+            <div>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Tickets</p>
+              <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight text-gray-950 dark:text-gray-50">
                 {cycle.ticket_count.toLocaleString()}
-                <span className="ml-1 text-xs font-medium text-gray-400">tickets</span>
-              </dd>
+              </p>
             </div>
-            <div className="rounded-xl bg-white/80 px-3 py-2.5 ring-1 ring-black/5 dark:bg-gray-900/40 dark:ring-white/10">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Players</dt>
-              <dd className="mt-0.5 text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">
+            <div>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Players</p>
+              <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight text-gray-950 dark:text-gray-50">
                 {cycle.player_count.toLocaleString()}
-              </dd>
+              </p>
             </div>
-          </dl>
+          </div>
         )}
         {enabled && !cycle && (
-          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">No draw is open yet.</p>
+          <p className="mt-5 text-sm text-gray-500 dark:text-gray-400">No draw is open yet.</p>
         )}
       </div>
 
       {enabled && cycle && manual && showRun && (
-        <div className="space-y-3 border-t border-gray-100 px-4 py-4 sm:px-5 dark:border-gray-700/80">
+        <div className="space-y-3 border-t border-gray-100 px-5 py-4 dark:border-gray-700/80">
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Run early</p>
@@ -295,7 +587,7 @@ export function LuckyDrawDesk({
               {running ? 'Running…' : 'Run now'}
             </Button>
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-3">
             <Gate label="Tickets" have={manual.ticket_count} need={manual.min_tickets} />
             <Gate label="Players" have={manual.player_count} need={manual.min_players} />
           </div>
@@ -310,114 +602,43 @@ export function LuckyDrawDesk({
       )}
 
       {draft && (
-        <div className="space-y-4 border-t border-gray-100 bg-gray-50/70 px-4 py-4 sm:px-5 dark:border-gray-700/80 dark:bg-gray-900/30">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Edit</p>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Winners</span>
-              <input
-                type="number"
-                min={1}
-                disabled={saving}
-                value={winners}
-                className={`${fieldClass} w-full`}
-                onChange={(event) => {
-                  const n = Math.max(1, Number(event.target.value) || 1);
-                  const next = [...amounts];
-                  while (next.length < n) next.push('');
-                  patch({ [keys.winners]: n, [keys.amounts]: next.slice(0, n) });
-                }}
-              />
-            </label>
-            <div>
-              <span className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Split</span>
-              <div className="flex h-9 rounded-lg border border-gray-200 bg-white p-0.5 dark:border-gray-600 dark:bg-gray-900">
-                {(['equal', 'individual'] as const).map((option) => {
-                  const selected = mode === option;
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      disabled={saving}
-                      onClick={() => patch({ [keys.mode]: option })}
-                      className={`flex-1 rounded-md px-2 text-xs font-medium disabled:opacity-50 ${
-                        selected
-                          ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900'
-                          : 'text-gray-600 dark:text-gray-300'
-                      }`}
-                    >
-                      {option === 'equal' ? 'Equal' : 'By place'}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="flex w-full items-center justify-between gap-4 border-t border-gray-100 px-5 py-3.5 text-left transition-colors hover:bg-gray-50 dark:border-gray-700/80 dark:hover:bg-gray-700/40"
+        >
+          <span className="min-w-0">
+            <span className="block text-sm text-gray-950 dark:text-gray-50">{summary.title}</span>
+            <span className="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">{summary.detail}</span>
+          </span>
+          <span className="shrink-0 text-sm font-medium text-gray-950 dark:text-gray-50">Edit</span>
+        </button>
+      )}
 
-          {mode === 'equal' ? (
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Prize pool</span>
-              <input
-                inputMode="decimal"
-                disabled={saving}
-                value={total}
-                className={`${fieldClass} w-full`}
-                onChange={(event) => patch({ [keys.total]: event.target.value })}
-              />
-            </label>
-          ) : (
-            <div className="grid grid-cols-2 gap-3">
-              {Array.from({ length: winners }, (_, index) => (
-                <label key={`${drawType}-place-${index}`} className="block">
-                  <span className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">{placeLabel(index)}</span>
-                  <input
-                    inputMode="decimal"
-                    disabled={saving}
-                    value={amounts[index] ?? ''}
-                    aria-label={`${placeLabel(index)} place prize`}
-                    className={`${fieldClass} w-full`}
-                    onChange={(event) => {
-                      const next = [...amounts];
-                      next[index] = event.target.value;
-                      patch({ [keys.amounts]: next });
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
-          )}
-
-          <div className="rounded-xl bg-white px-3 py-3 ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
-            <p className="text-xs font-medium text-gray-700 dark:text-gray-200">Tickets from a purchase</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-              <span>Spend</span>
-              <input
-                inputMode="decimal"
-                disabled={saving}
-                value={spend}
-                aria-label={`${theme.metal} purchase amount`}
-                className={`${fieldClass} w-24`}
-                onChange={(event) => patch({ [keys.threshold]: event.target.value })}
-              />
-              <span>awards</span>
-              <input
-                type="number"
-                min={0}
-                disabled={saving}
-                value={awarded}
-                aria-label={`${theme.metal} tickets awarded`}
-                className={`${fieldClass} w-16`}
-                onChange={(event) => patch({ [keys.tickets]: Math.max(0, Number(event.target.value) || 0) })}
-              />
-              <span>{theme.metal} {awarded === 1 ? 'ticket' : 'tickets'}</span>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-              {purchasesEarn
-                ? `A ${money(spend)} purchase adds ${awarded} ${theme.metal} ${awarded === 1 ? 'ticket' : 'tickets'}. Prize Wheel spins can award them too.`
-                : `Purchases do not earn ${theme.metal} tickets. They come from the Prize Wheel.`}
-            </p>
-          </div>
-        </div>
+      {draft && (
+        <PrizeDrawer
+          open={editing}
+          titleId={titleId}
+          theme={theme}
+          winners={winners}
+          mode={mode}
+          total={total}
+          amounts={amounts}
+          spend={spend}
+          awarded={awarded}
+          saving={saving}
+          onClose={closeEditor}
+          onWinners={setWinnerCount}
+          onMode={(next) => patch({ [keys.mode]: next })}
+          onTotal={(value) => patch({ [keys.total]: value })}
+          onAmount={(index, value) => {
+            const next = [...amounts];
+            next[index] = value;
+            patch({ [keys.amounts]: next });
+          }}
+          onSpend={(value) => patch({ [keys.threshold]: value })}
+          onAwarded={(value) => patch({ [keys.tickets]: value })}
+        />
       )}
     </article>
   );

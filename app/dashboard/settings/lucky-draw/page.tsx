@@ -145,15 +145,15 @@ export default function LuckyDrawSettingsPage() {
 
   const earlyEnabled = status?.global.early_draw_enabled !== false;
   const linkClass =
-    'inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700';
+    'inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700';
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 pb-28 lg:pb-12">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <div className="mx-auto max-w-5xl space-y-6 pb-28 lg:pb-16">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-xl">
-          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-50">Lucky Draw</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Silver is the weekly draw. Gold is the monthly one. Change a draw on its card, then save.
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-950 dark:text-gray-50">Lucky Draw</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
+            Silver is the weekly draw. Gold is the monthly one. Open a draw to set its winners, then save.
           </p>
         </div>
         <nav className="flex items-center gap-2">
@@ -199,7 +199,7 @@ export default function LuckyDrawSettingsPage() {
           </div>
 
           {canEdit && draft && (
-            <div className="sticky bottom-[4.75rem] z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur lg:bottom-4 dark:border-gray-700 dark:bg-gray-900/95">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-5 py-4 dark:border-gray-700 dark:bg-gray-800">
               <div className="flex min-w-0 items-center gap-3">
                 <Switch
                   checked={draft.prize_auto_credit}

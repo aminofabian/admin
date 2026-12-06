@@ -93,16 +93,16 @@ export default function LuckyDrawHistoryPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 pb-12">
+    <div className="mx-auto max-w-5xl space-y-6 pb-28 lg:pb-16">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-50">Draw history</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-950 dark:text-gray-50">Draw history</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
             Completed weekly and monthly draws, and prizes still waiting to be credited.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 dark:border-gray-700 dark:bg-gray-800">
+          <div className="inline-flex rounded-xl border border-gray-200 bg-gray-50 p-1 dark:border-gray-700 dark:bg-gray-900">
             {filters.map((filter) => {
               const selected = drawType === filter.value;
               return (
@@ -110,10 +110,10 @@ export default function LuckyDrawHistoryPage() {
                   key={filter.label}
                   type="button"
                   onClick={() => setDrawType(filter.value)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                     selected
-                      ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900'
-                      : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
+                      ? 'bg-white text-gray-950 shadow-sm dark:bg-gray-700 dark:text-white'
+                      : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
                   }`}
                 >
                   {filter.label}
@@ -123,7 +123,7 @@ export default function LuckyDrawHistoryPage() {
           </div>
           <Link
             href="/dashboard/settings/lucky-draw"
-            className="text-sm font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
+            className="inline-flex items-center rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
           >
             Lucky Draw
           </Link>
@@ -223,12 +223,12 @@ export default function LuckyDrawHistoryPage() {
 
       {historyDetail && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/40"
+          className="fixed inset-0 z-[80] flex justify-end bg-gray-950/25"
           role="presentation"
           onClick={() => useLuckyDrawStore.setState({ historyDetail: null })}
         >
           <div
-            className="flex h-full w-full max-w-md flex-col bg-white shadow-xl dark:bg-gray-900"
+            className="flex h-full w-full max-w-md flex-col border-l border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900"
             role="dialog"
             aria-labelledby="draw-history-title"
             onClick={(event) => event.stopPropagation()}
