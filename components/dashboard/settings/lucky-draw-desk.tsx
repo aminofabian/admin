@@ -60,15 +60,15 @@ function formatWhen(iso: string) {
 
 function timeLeft(iso: string) {
   const at = Date.parse(iso);
-  if (!Number.isFinite(at)) return { primary: 'No close time', secondary: '' };
+  if (!Number.isFinite(at)) return { value: '—', note: '' };
   const ms = at - Date.now();
-  if (ms <= 0) return { primary: 'Closing now', secondary: formatWhen(iso) };
+  if (ms <= 0) return { value: 'Now', note: formatWhen(iso) };
   const minutes = Math.floor(ms / 60000);
   const days = Math.floor(minutes / (60 * 24));
   const hours = Math.floor((minutes % (60 * 24)) / 60);
   const mins = minutes % 60;
-  const primary = days > 0 ? `${days}d ${hours}h left` : hours > 0 ? `${hours}h ${mins}m left` : `${mins}m left`;
-  return { primary, secondary: formatWhen(iso) };
+  const value = days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+  return { value, note: formatWhen(iso) };
 }
 
 function placeLabel(index: number) {
@@ -88,20 +88,23 @@ function placeLabel(index: number) {
 }
 
 function prizeStory(mode: PrizeMode, total: string, winners: number, amounts: string[]) {
+  const count = String(winners);
   if (mode === 'individual') {
     const top = Number(amounts[0] || 0);
-    if (!top) return { figure: 'No prize', caption: 'Set each place' };
+    if (!top) return { figure: 'No prize', value: count, note: 'Set each place' };
     return {
       figure: money(amounts[0]),
-      caption: winners === 1 ? '1st place' : `1st of ${winners} places`,
+      value: count,
+      note: winners === 1 ? '1st place' : 'By place',
     };
   }
   const pool = Number(total);
-  if (!pool) return { figure: 'No prize', caption: 'Nothing is set yet' };
-  if (winners <= 1) return { figure: money(total), caption: 'One winner takes it' };
+  if (!pool) return { figure: 'No prize', value: count, note: 'Equal split' };
+  if (winners <= 1) return { figure: money(total), value: '1', note: 'Equal split' };
   return {
     figure: money(pool / winners),
-    caption: `Each of ${winners} · ${money(total)} pool`,
+    value: count,
+    note: `${money(total)} pool`,
   };
 }
 
@@ -142,6 +145,18 @@ function keysFor(drawType: DrawType): DrawKey {
     threshold: 'monthly_purchase_threshold',
     tickets: 'monthly_tickets_per_threshold',
   };
+}
+
+function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div>
+      <p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
+      <p className="mt-1.5 text-lg font-semibold leading-none tabular-nums tracking-tight text-gray-950 dark:text-gray-50">
+        {value}
+      </p>
+      {note ? <p className="mt-1.5 text-xs leading-4 text-gray-500 dark:text-gray-400">{note}</p> : null}
+    </div>
+  );
 }
 
 function Stat({
@@ -534,31 +549,31 @@ export function LuckyDrawDesk({
           <p className={`mt-1.5 text-[2rem] font-semibold leading-none tracking-tight tabular-nums ${story.figure === 'No prize' ? 'text-gray-300 dark:text-gray-600' : 'text-gray-950 dark:text-gray-50'}`}>
             {story.figure}
           </p>
-          <p className="mt-2 text-sm leading-5 text-gray-600 dark:text-gray-300">
-            {enabled ? story.caption : 'Off. Players are not entered until you turn this on.'}
-          </p>
-          {enabled && left && (
-            <p className="mt-1 text-sm leading-5 text-gray-500 dark:text-gray-400">
-              <span className="font-medium text-gray-950 dark:text-gray-50">{left.primary}</span>
-              {left.secondary ? <span> · {left.secondary}</span> : null}
-            </p>
+          {!enabled && (
+            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">Off until this draw is turned on.</p>
           )}
         </div>
 
-        {enabled && cycle && (
-          <div className="mt-8 grid grid-cols-2 gap-6">
-            <Stat
-              label="Tickets"
-              value={showRunButton && manual ? manual.ticket_count : cycle.ticket_count}
-              need={showRunButton && manual ? manual.min_tickets : undefined}
-              met={showRunButton && manual ? manual.ticket_count >= manual.min_tickets : undefined}
-            />
-            <Stat
-              label="Players"
-              value={showRunButton && manual ? manual.player_count : cycle.player_count}
-              need={showRunButton && manual ? manual.min_players : undefined}
-              met={showRunButton && manual ? manual.player_count >= manual.min_players : undefined}
-            />
+        {enabled && (
+          <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6">
+            <Fact label="Winners" value={story.value} note={story.note} />
+            {left ? <Fact label="Closes" value={left.value} note={left.note} /> : <div />}
+            {cycle && (
+              <Stat
+                label="Tickets"
+                value={showRunButton && manual ? manual.ticket_count : cycle.ticket_count}
+                need={showRunButton && manual ? manual.min_tickets : undefined}
+                met={showRunButton && manual ? manual.ticket_count >= manual.min_tickets : undefined}
+              />
+            )}
+            {cycle && (
+              <Stat
+                label="Players"
+                value={showRunButton && manual ? manual.player_count : cycle.player_count}
+                need={showRunButton && manual ? manual.min_players : undefined}
+                met={showRunButton && manual ? manual.player_count >= manual.min_players : undefined}
+              />
+            )}
           </div>
         )}
         {enabled && !cycle && (
