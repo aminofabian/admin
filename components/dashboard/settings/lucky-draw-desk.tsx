@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Minus, Plus, Ticket, X } from 'lucide-react';
-import { Button, Switch } from '@/components/ui';
+import { Switch } from '@/components/ui';
 import type {
   DrawType,
   DrawTypeStatus,
@@ -90,14 +90,14 @@ function placeLabel(index: number) {
 function prizeStory(mode: PrizeMode, total: string, winners: number, amounts: string[]) {
   if (mode === 'individual') {
     const top = Number(amounts[0] || 0);
-    if (!top) return { figure: 'No prize', caption: 'Set each place in Edit' };
+    if (!top) return { figure: 'No prize', caption: 'Set each place' };
     return {
       figure: money(amounts[0]),
       caption: winners === 1 ? '1st place' : `1st of ${winners} places`,
     };
   }
   const pool = Number(total);
-  if (!pool) return { figure: 'No prize', caption: 'Add a prize pool in Edit' };
+  if (!pool) return { figure: 'No prize', caption: 'Nothing is set yet' };
   if (winners <= 1) return { figure: money(total), caption: 'One winner takes it' };
   return {
     figure: money(pool / winners),
@@ -105,25 +105,11 @@ function prizeStory(mode: PrizeMode, total: string, winners: number, amounts: st
   };
 }
 
-function editSummary(mode: PrizeMode, total: string, winners: number, amounts: string[]) {
-  if (mode === 'equal') {
-    const pool = Number(total);
-    const title = winners === 1 ? '1 winner' : `${winners} winners`;
-    if (!pool) return { title, detail: 'Equal split · no pool yet' };
-    if (winners <= 1) return { title, detail: `${money(total)} for the winner` };
-    return { title, detail: `${money(pool / winners)} each · ${money(total)} pool` };
-  }
-  const places = amounts.slice(0, winners).map((amount, index) => {
-    const value = Number(amount);
-    return `${placeLabel(index)} ${value ? money(amount) : '—'}`;
-  });
-  const shown = places.slice(0, 3).join('  ·  ');
-  const more = winners > 3 ? `  ·  +${winners - 3}` : '';
-  return {
-    title: winners === 1 ? '1 place' : `${winners} places`,
-    detail: `${shown || 'Set each place'}${more}`,
-  };
-}
+const quietButton =
+  'inline-flex h-10 items-center justify-center rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-950 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500';
+
+const primaryButton =
+  'inline-flex h-10 items-center justify-center rounded-lg bg-[#6366f1] px-3 text-sm font-medium text-white transition-colors hover:bg-[#5558e3] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 dark:disabled:bg-gray-700 dark:disabled:text-gray-500';
 
 type DrawKey = {
   enabled: 'weekly_enabled' | 'monthly_enabled';
@@ -158,21 +144,33 @@ function keysFor(drawType: DrawType): DrawKey {
   };
 }
 
-function Gate({ label, have, need }: { label: string; have: number; need: number }) {
-  const met = have >= need;
-  const pct = Math.min(100, Math.round((have / Math.max(1, need)) * 100));
+function Stat({
+  label,
+  value,
+  need,
+  met,
+}: {
+  label: string;
+  value: number;
+  need?: number;
+  met?: boolean;
+}) {
+  const pct = need == null ? 0 : Math.min(100, Math.round((value / Math.max(1, need)) * 100));
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="text-gray-500 dark:text-gray-400">{label}</span>
-        <span className={`tabular-nums ${met ? 'text-emerald-700 dark:text-emerald-300' : 'text-gray-900 dark:text-gray-100'}`}>
-          {have.toLocaleString()}
-          <span className="text-gray-400"> / {need.toLocaleString()}</span>
-        </span>
-      </div>
-      <div className="mt-1.5 h-px bg-gray-100 dark:bg-gray-700">
-        <div className={`h-px ${met ? 'bg-emerald-500' : 'bg-gray-400 dark:bg-gray-500'}`} style={{ width: `${pct}%` }} />
-      </div>
+      <p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
+      <p className="mt-1.5 text-lg font-semibold leading-none tabular-nums tracking-tight text-gray-950 dark:text-gray-50">
+        {value.toLocaleString()}
+        {need != null && <span className="ml-1 text-sm font-normal text-gray-400">/ {need.toLocaleString()}</span>}
+      </p>
+      {need != null && (
+        <div className="mt-2.5 h-px bg-gray-100 dark:bg-gray-700">
+          <div
+            className={`h-px ${met ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-500'}`}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -427,10 +425,10 @@ function PrizeDrawer({
         </div>
 
         <div className="border-t border-gray-100 px-5 py-4 dark:border-gray-800">
-          <Button type="button" className="w-full" onClick={onClose}>
+          <button type="button" className={`${primaryButton} w-full`} onClick={onClose}>
             Done
-          </Button>
-          <p className="mt-2 text-center text-xs text-gray-400">Use Save changes on the page to keep this.</p>
+          </button>
+          <p className="mt-2.5 text-center text-xs text-gray-400">Use Save changes on the page to keep this.</p>
         </div>
       </div>
     </div>,
@@ -479,7 +477,6 @@ export function LuckyDrawDesk({
   const total = source ? String(source[keys.total] ?? '') : '';
   const amounts = source ? (source[keys.amounts] as string[]) : [];
   const story = prizeStory(mode, total, winners, amounts);
-  const summary = editSummary(mode, total, winners, amounts);
   const left = cycle ? timeLeft(cycle.scheduled_draw_at) : null;
   const spend = source ? String(source[keys.threshold] ?? '') : '0';
   const awarded = source ? Number(source[keys.tickets]) || 0 : 0;
@@ -502,16 +499,19 @@ export function LuckyDrawDesk({
     (code) => code !== 'min_tickets_not_met' && code !== 'min_players_not_met',
   );
 
+  const showRunButton = Boolean(enabled && cycle && manual && showRun);
+  const actionCount = (draft ? 1 : 0) + (showRunButton ? 1 : 0);
+
   return (
-    <article className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-      <div className="px-5 pb-5 pt-5">
-        <div className="flex items-start justify-between gap-3">
+    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+      <div className="flex flex-1 flex-col px-5 pb-6 pt-5">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${theme.mark}`}>
               <Ticket className="h-4 w-4" strokeWidth={1.75} aria-hidden />
             </span>
             <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold tracking-tight text-gray-950 dark:text-gray-50">{theme.name}</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-gray-950 dark:text-gray-50">{theme.name}</h2>
               <p className={`mt-0.5 text-xs ${theme.metalClass}`}>
                 {theme.metal}
                 <span className="text-gray-400"> · {theme.every}</span>
@@ -529,90 +529,76 @@ export function LuckyDrawDesk({
           )}
         </div>
 
-        <div className="mt-6 flex items-end justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-xs text-gray-500 dark:text-gray-400">Prize</p>
-            <p className={`mt-1 text-3xl font-semibold leading-none tracking-tight tabular-nums ${story.figure === 'No prize' ? 'text-gray-300 dark:text-gray-600' : 'text-gray-950 dark:text-gray-50'}`}>
-              {story.figure}
-            </p>
-            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              {enabled ? story.caption : 'Off. Players are not entered until you turn this on.'}
-            </p>
-          </div>
+        <div className="mt-8">
+          <p className="text-xs text-gray-500 dark:text-gray-400">Prize</p>
+          <p className={`mt-1.5 text-[2rem] font-semibold leading-none tracking-tight tabular-nums ${story.figure === 'No prize' ? 'text-gray-300 dark:text-gray-600' : 'text-gray-950 dark:text-gray-50'}`}>
+            {story.figure}
+          </p>
+          <p className="mt-2 text-sm leading-5 text-gray-600 dark:text-gray-300">
+            {enabled ? story.caption : 'Off. Players are not entered until you turn this on.'}
+          </p>
           {enabled && left && (
-            <div className="shrink-0 text-right">
-              <p className="text-sm font-medium tabular-nums text-gray-950 dark:text-gray-50">{left.primary}</p>
-              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{left.secondary}</p>
-            </div>
+            <p className="mt-1 text-sm leading-5 text-gray-500 dark:text-gray-400">
+              <span className="font-medium text-gray-950 dark:text-gray-50">{left.primary}</span>
+              {left.secondary ? <span> · {left.secondary}</span> : null}
+            </p>
           )}
         </div>
 
         {enabled && cycle && (
-          <div className="mt-6 flex gap-8">
-            <div>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Tickets</p>
-              <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight text-gray-950 dark:text-gray-50">
-                {cycle.ticket_count.toLocaleString()}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Players</p>
-              <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight text-gray-950 dark:text-gray-50">
-                {cycle.player_count.toLocaleString()}
-              </p>
-            </div>
+          <div className="mt-8 grid grid-cols-2 gap-6">
+            <Stat
+              label="Tickets"
+              value={showRunButton && manual ? manual.ticket_count : cycle.ticket_count}
+              need={showRunButton && manual ? manual.min_tickets : undefined}
+              met={showRunButton && manual ? manual.ticket_count >= manual.min_tickets : undefined}
+            />
+            <Stat
+              label="Players"
+              value={showRunButton && manual ? manual.player_count : cycle.player_count}
+              need={showRunButton && manual ? manual.min_players : undefined}
+              met={showRunButton && manual ? manual.player_count >= manual.min_players : undefined}
+            />
           </div>
         )}
         {enabled && !cycle && (
-          <p className="mt-5 text-sm text-gray-500 dark:text-gray-400">No draw is open yet.</p>
+          <p className="mt-8 text-sm text-gray-500 dark:text-gray-400">No draw is open yet.</p>
+        )}
+
+        {showRunButton && manual && extraReasons.length > 0 && (
+          <ul className="mt-4 space-y-1 text-xs text-amber-700 dark:text-amber-300">
+            {extraReasons.map((code) => (
+              <li key={code}>{MANUAL_DRAW_BLOCK_COPY[code] ?? code}</li>
+            ))}
+          </ul>
         )}
       </div>
 
-      {enabled && cycle && manual && showRun && (
-        <div className="space-y-3 border-t border-gray-100 px-5 py-4 dark:border-gray-700/80">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Run early</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                {manual.eligible ? 'Both gates are met.' : 'Both gates have to be met first.'}
-              </p>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant={manual.eligible ? 'primary' : 'secondary'}
-              disabled={!manual.eligible || running}
-              onClick={onRun}
-            >
-              {running ? 'Running…' : 'Run now'}
-            </Button>
-          </div>
-          <div className="space-y-3">
-            <Gate label="Tickets" have={manual.ticket_count} need={manual.min_tickets} />
-            <Gate label="Players" have={manual.player_count} need={manual.min_players} />
-          </div>
-          {extraReasons.length > 0 && (
-            <ul className="space-y-1 text-xs text-amber-700 dark:text-amber-300">
-              {extraReasons.map((code) => (
-                <li key={code}>{MANUAL_DRAW_BLOCK_COPY[code] ?? code}</li>
-              ))}
-            </ul>
+      {actionCount > 0 && (
+        <div className="mt-auto border-t border-gray-100 px-4 py-4 dark:border-gray-700/80">
+          {showRunButton && manual && (
+            <p className="mb-3 text-xs leading-5 text-gray-500 dark:text-gray-400">
+              {manual.eligible ? 'Both gates are met.' : 'Both gates have to be met before this can run early.'}
+            </p>
           )}
+          <div className={actionCount === 2 ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1'}>
+            {draft && (
+              <button type="button" className={quietButton} onClick={() => setEditing(true)}>
+                Edit prize
+              </button>
+            )}
+            {showRunButton && manual && (
+              <button
+                type="button"
+                className={manual.eligible ? primaryButton : quietButton}
+                disabled={!manual.eligible || running}
+                onClick={onRun}
+              >
+                {running ? 'Running…' : 'Run now'}
+              </button>
+            )}
+          </div>
         </div>
-      )}
-
-      {draft && (
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="flex w-full items-center justify-between gap-4 border-t border-gray-100 px-5 py-3.5 text-left transition-colors hover:bg-gray-50 dark:border-gray-700/80 dark:hover:bg-gray-700/40"
-        >
-          <span className="min-w-0">
-            <span className="block text-sm text-gray-950 dark:text-gray-50">{summary.title}</span>
-            <span className="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">{summary.detail}</span>
-          </span>
-          <span className="shrink-0 text-sm font-medium text-gray-950 dark:text-gray-50">Edit</span>
-        </button>
       )}
 
       {draft && (

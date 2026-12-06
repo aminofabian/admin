@@ -145,15 +145,15 @@ export default function LuckyDrawSettingsPage() {
 
   const earlyEnabled = status?.global.early_draw_enabled !== false;
   const linkClass =
-    'inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700';
+    'inline-flex h-10 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-950 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700';
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-28 lg:pb-16">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-xl">
           <h1 className="text-2xl font-semibold tracking-tight text-gray-950 dark:text-gray-50">Lucky Draw</h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
-            Silver is the weekly draw. Gold is the monthly one. Open a draw to set its winners, then save.
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Weekly is Silver. Monthly is Gold.
           </p>
         </div>
         <nav className="flex items-center gap-2">
@@ -181,7 +181,7 @@ export default function LuckyDrawSettingsPage() {
 
       {!needsCompany && status && (
         <>
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="grid items-stretch gap-4 lg:grid-cols-2">
             {(['weekly', 'monthly'] as const).map((drawType) => (
               <LuckyDrawDesk
                 key={drawType}
@@ -217,9 +217,13 @@ export default function LuckyDrawSettingsPage() {
                   </p>
                 </div>
               </div>
-              <Button type="button" size="sm" disabled={savingConfig || !dirty} onClick={() => void handleSaveConfig()}>
-                {savingConfig ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}
-              </Button>
+              {dirty || savingConfig ? (
+                <Button type="button" size="sm" disabled={savingConfig} onClick={() => void handleSaveConfig()}>
+                  {savingConfig ? 'Saving…' : 'Save changes'}
+                </Button>
+              ) : (
+                <p className="text-sm text-gray-400">Saved</p>
+              )}
             </div>
           )}
         </>
