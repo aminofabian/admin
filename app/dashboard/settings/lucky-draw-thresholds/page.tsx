@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/providers/auth-provider';
 import { canEditLuckyDrawManualThresholds } from '@/lib/constants/roles';
@@ -59,97 +60,116 @@ export default function LuckyDrawThresholdsPage() {
   if (!draft) return <LoadingState />;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8 pb-12">
-      <header>
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-50">Thresholds</h1>
+    <div className="mx-auto max-w-5xl space-y-8 pb-12">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-50">Thresholds</h1>
+          <p className="mt-1 max-w-xl text-sm text-gray-500 dark:text-gray-400">
+            Gates for running a draw before it is scheduled. They apply to every company.
+          </p>
+        </div>
+        <div className="flex items-center gap-4">
+          <Link
+            href="/dashboard/settings/lucky-draw"
+            className="text-sm font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
+          >
+            Lucky Draw
+          </Link>
+          <Button type="button" size="sm" disabled={saving} onClick={() => void handleSave()}>
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
       </header>
 
-      <section className="rounded-xl border border-gray-200 p-5 dark:border-gray-800">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Manual draws</h2>
-          </div>
-          <Switch
-            checked={draft.early_draw_enabled}
-            onChange={(early_draw_enabled) =>
-              setDraft((prev) => (prev ? { ...prev, early_draw_enabled } : prev))
-            }
-          />
+      <section className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-5 py-4 dark:border-gray-700 dark:bg-gray-800">
+        <div className="min-w-0">
+          <h2 className="text-sm font-medium text-gray-900 dark:text-gray-100">Early draws</h2>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            {draft.early_draw_enabled
+              ? 'Companies can run a draw once these minimums are met.'
+              : 'Companies wait for the scheduled close. The run button stays hidden.'}
+          </p>
         </div>
+        <Switch
+          checked={draft.early_draw_enabled}
+          onChange={(early_draw_enabled) =>
+            setDraft((prev) => (prev ? { ...prev, early_draw_enabled } : prev))
+          }
+          tone="emerald"
+          aria-label="Early draws"
+        />
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
-          <h3 className="font-medium text-gray-900 dark:text-gray-50">Weekly</h3>
-          <label className="mt-3 block text-sm">
-            <span className="text-gray-500">Minimum tickets</span>
+      <section className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+          <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-700/80">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Weekly</h3>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-700/70 dark:text-slate-200">
+              Silver
+            </span>
+          </div>
+          <div className="grid gap-4 px-5 py-5">
             <Input
+              label="Minimum tickets"
               type="number"
               min={0}
               value={draft.weekly_min_tickets}
+              className="tabular-nums"
               onChange={(e) =>
                 setDraft((prev) =>
-                  prev
-                    ? { ...prev, weekly_min_tickets: Number(e.target.value) || 0 }
-                    : prev,
+                  prev ? { ...prev, weekly_min_tickets: Number(e.target.value) || 0 } : prev,
                 )
               }
             />
-          </label>
-          <label className="mt-3 block text-sm">
-            <span className="text-gray-500">Minimum unique players</span>
             <Input
+              label="Minimum players"
               type="number"
               min={0}
               value={draft.weekly_min_players}
+              className="tabular-nums"
               onChange={(e) =>
                 setDraft((prev) =>
-                  prev
-                    ? { ...prev, weekly_min_players: Number(e.target.value) || 0 }
-                    : prev,
+                  prev ? { ...prev, weekly_min_players: Number(e.target.value) || 0 } : prev,
                 )
               }
             />
-          </label>
+          </div>
         </div>
-        <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
-          <h3 className="font-medium text-gray-900 dark:text-gray-50">Monthly</h3>
-          <label className="mt-3 block text-sm">
-            <span className="text-gray-500">Minimum tickets</span>
+        <div className="rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+          <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-700/80">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Monthly</h3>
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+              Gold
+            </span>
+          </div>
+          <div className="grid gap-4 px-5 py-5">
             <Input
+              label="Minimum tickets"
               type="number"
               min={0}
               value={draft.monthly_min_tickets}
+              className="tabular-nums"
               onChange={(e) =>
                 setDraft((prev) =>
-                  prev
-                    ? { ...prev, monthly_min_tickets: Number(e.target.value) || 0 }
-                    : prev,
+                  prev ? { ...prev, monthly_min_tickets: Number(e.target.value) || 0 } : prev,
                 )
               }
             />
-          </label>
-          <label className="mt-3 block text-sm">
-            <span className="text-gray-500">Minimum unique players</span>
             <Input
+              label="Minimum players"
               type="number"
               min={0}
               value={draft.monthly_min_players}
+              className="tabular-nums"
               onChange={(e) =>
                 setDraft((prev) =>
-                  prev
-                    ? { ...prev, monthly_min_players: Number(e.target.value) || 0 }
-                    : prev,
+                  prev ? { ...prev, monthly_min_players: Number(e.target.value) || 0 } : prev,
                 )
               }
             />
-          </label>
+          </div>
         </div>
       </section>
-
-      <Button type="button" disabled={saving} onClick={() => void handleSave()}>
-        {saving ? 'Saving…' : 'Save global settings'}
-      </Button>
     </div>
   );
 }

@@ -24,11 +24,15 @@ import type {
 import { MANUAL_DRAW_BLOCK_COPY } from '@/types/lucky-draw';
 
 function formatWhen(iso: string) {
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 function blockReasonCopy(code: string) {
@@ -71,7 +75,7 @@ function prizeLine(settings: LuckyDrawCompanySettings, drawType: DrawType) {
   if (mode === 'equal') {
     const total =
       drawType === 'weekly' ? settings.weekly_prize_total : settings.monthly_prize_total;
-    return `$${total || '0'} · ${winners}`;
+    return `$${total || '0'} split across ${winners} ${winners === 1 ? 'winner' : 'winners'}`;
   }
   const amounts =
     drawType === 'weekly' ? settings.weekly_prize_amounts : settings.monthly_prize_amounts;
@@ -79,6 +83,50 @@ function prizeLine(settings: LuckyDrawCompanySettings, drawType: DrawType) {
     .slice(0, winners)
     .map((amount, index) => `${placeLabel(index)} $${amount || '0.00'}`)
     .join(' · ');
+}
+
+const DRAW_META = {
+  weekly: {
+    ticket: 'Silver',
+    cadence: 'Every 7 days',
+    pill: 'bg-slate-100 text-slate-600 dark:bg-slate-700/70 dark:text-slate-200',
+  },
+  monthly: {
+    ticket: 'Gold',
+    cadence: 'Every 30 days',
+    pill: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200',
+  },
+} as const;
+
+function metalFor(title: string) {
+  return title.toLowerCase() === 'monthly' ? DRAW_META.monthly : DRAW_META.weekly;
+}
+
+function Meter({
+  label,
+  value,
+  max,
+  pct,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  pct: number;
+}) {
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-xs">
+        <span className="text-gray-500 dark:text-gray-400">{label}</span>
+        <span className="tabular-nums text-gray-800 dark:text-gray-100">
+          {value.toLocaleString()}
+          <span className="font-normal text-gray-400"> / {max.toLocaleString()}</span>
+        </span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
+        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
 }
 
 function CycleCard({
@@ -102,21 +150,18 @@ function CycleCard({
 }) {
   const cycle = status?.cycle ?? null;
   const manual = status?.manual_draw;
+  const metal = metalFor(title);
 
-  if (!enabled) {
+  if (!enabled || !cycle) {
     return (
-      <section className="rounded-xl border border-dashed border-gray-200 bg-white px-5 py-4 dark:border-gray-700 dark:bg-gray-800">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
-        <p className="mt-0.5 text-xs text-gray-500">Off</p>
-      </section>
-    );
-  }
-
-  if (!cycle) {
-    return (
-      <section className="rounded-xl border border-dashed border-gray-200 bg-white px-5 py-4 dark:border-gray-700 dark:bg-gray-800">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
-        <p className="mt-0.5 text-xs text-gray-500">No active draw</p>
+      <section className="flex min-h-[9.5rem] flex-col justify-between rounded-xl border border-dashed border-gray-200 bg-white px-5 py-4 dark:border-gray-700 dark:bg-gray-800">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{title} draw</h3>
+          <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${metal.pill}`}>{metal.ticket}</span>
+        </div>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          {!enabled ? 'Turned off in settings.' : 'No draw is open right now.'}
+        </p>
       </section>
     );
   }
@@ -130,78 +175,63 @@ function CycleCard({
 
   return (
     <section className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-      <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-700/80">
-        <div>
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
-          <p className="mt-0.5 text-xs text-gray-500">{formatWhen(cycle.scheduled_draw_at)}</p>
+      <div className="flex items-start justify-between gap-3 px-5 py-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{title} draw</h3>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${metal.pill}`}>{metal.ticket}</span>
+          </div>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Closes {formatWhen(cycle.scheduled_draw_at)}</p>
         </div>
-        <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium capitalize text-emerald-700 dark:text-emerald-300">
+        <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium capitalize text-emerald-700 dark:text-emerald-300">
           {cycle.status}
         </span>
       </div>
-      <dl className="grid grid-cols-2 divide-x divide-gray-100 dark:divide-gray-700/80">
+      <dl className="grid grid-cols-2 border-t border-gray-100 dark:border-gray-700/80">
         <div className="px-5 py-4">
           <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Tickets</dt>
           <dd className="mt-1 text-2xl font-semibold tabular-nums text-gray-900 dark:text-gray-50">
-            {cycle.ticket_count}
+            {cycle.ticket_count.toLocaleString()}
           </dd>
         </div>
-        <div className="px-5 py-4">
+        <div className="border-l border-gray-100 px-5 py-4 dark:border-gray-700/80">
           <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Players</dt>
           <dd className="mt-1 text-2xl font-semibold tabular-nums text-gray-900 dark:text-gray-50">
-            {cycle.player_count}
+            {cycle.player_count.toLocaleString()}
           </dd>
         </div>
       </dl>
       {prize ? (
-        <p className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500 dark:border-gray-700/80">
-          {prize}
-        </p>
+        <div className="border-t border-gray-100 px-5 py-3.5 dark:border-gray-700/80">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Prize</p>
+          <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{prize}</p>
+        </div>
       ) : null}
 
       {manual && showRunButton && (
-        <div className="space-y-3 border-t border-gray-100 px-5 py-4 dark:border-gray-700/80">
-          <div className="space-y-1 text-xs text-gray-500">
-            <div className="flex justify-between">
-              <span>
-                Tickets {manual.ticket_count}/{manual.min_tickets}
-              </span>
-              <span>{ticketPct}%</span>
+        <div className="space-y-4 border-t border-gray-100 px-5 py-4 dark:border-gray-700/80">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Run early</p>
+              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                Available once both minimums are met.
+              </p>
             </div>
-            <div className="h-1.5 overflow-hidden rounded bg-gray-100 dark:bg-gray-800">
-              <div
-                className="h-full bg-primary transition-all"
-                style={{ width: `${ticketPct}%` }}
-              />
-            </div>
-            <div className="flex justify-between">
-              <span>
-                Players {manual.player_count}/{manual.min_players}
-              </span>
-              <span>{playerPct}%</span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded bg-gray-100 dark:bg-gray-800">
-              <div
-                className="h-full bg-primary transition-all"
-                style={{ width: `${playerPct}%` }}
-              />
-            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={manual.eligible ? 'primary' : 'secondary'}
+              disabled={!canRun || !manual.eligible || running}
+              onClick={onRun}
+            >
+              {running ? 'Running…' : 'Run now'}
+            </Button>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant={manual.eligible ? 'primary' : 'secondary'}
-            disabled={!canRun || !manual.eligible || running}
-            onClick={onRun}
-            title={
-              !manual.eligible
-                ? manual.block_reasons.map((reason) => reasonLine(reason, manual)).join(' ')
-                : undefined
-            }
-          >
-            {running ? 'Running…' : 'Run now'}
-          </Button>
-          {!manual.eligible && (
+          <div className="space-y-3">
+            <Meter label="Tickets" value={manual.ticket_count} max={manual.min_tickets} pct={ticketPct} />
+            <Meter label="Players" value={manual.player_count} max={manual.min_players} pct={playerPct} />
+          </div>
+          {!manual.eligible && manual.block_reasons.length > 0 && (
             <ul className="space-y-1 text-xs text-amber-700 dark:text-amber-300">
               {manual.block_reasons.map((reason) => (
                 <li key={reason}>{reasonLine(reason, manual)}</li>
@@ -243,115 +273,135 @@ function SettingsEditor({
     const mode = draft[modeKey] as PrizeMode;
     const winnerCount = draft[winnerKey] as number;
     const amounts = draft[amountsKey] as string[];
+    const metal = DRAW_META[drawType];
+    const on = draft[enabledKey] as boolean;
 
     return (
       <section className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
         <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-700/80">
-          <div>
-            <h3 className="text-sm font-semibold capitalize text-gray-900 dark:text-gray-100">
-              {drawType}
-            </h3>
-            <p className="mt-0.5 text-xs text-gray-500">
-              {drawType === 'weekly' ? 'Silver' : 'Gold'}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-semibold capitalize text-gray-900 dark:text-gray-100">{drawType}</h3>
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${metal.pill}`}>{metal.ticket}</span>
+            </div>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {metal.cadence}
+              {on ? '' : ' · off'}
             </p>
           </div>
           <Switch
-            checked={draft[enabledKey] as boolean}
+            checked={on}
             disabled={disabled}
             onChange={(v) => update({ [enabledKey]: v })}
             tone="emerald"
+            aria-label={`${drawType} draw`}
           />
         </div>
-        <div className="grid gap-3 px-5 py-4 sm:grid-cols-2">
-          <label className="block text-sm">
-            <span className="text-xs text-gray-500">Winners</span>
-            <Input
-              type="number"
-              min={1}
-              disabled={disabled}
-              value={winnerCount}
-              onChange={(e) => {
-                const n = Math.max(1, Number(e.target.value) || 1);
-                const nextAmounts = [...amounts];
-                while (nextAmounts.length < n) nextAmounts.push('');
-                update({
-                  [winnerKey]: n,
-                  [amountsKey]: nextAmounts.slice(0, n),
-                });
-              }}
-            />
-          </label>
-          <div className="block text-sm">
-            <span className="text-xs text-gray-500">Prize split</span>
-            <div className="mt-1 inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-gray-600">
-              {(['equal', 'individual'] as const).map((option) => {
-                const selected = mode === option;
-                return (
-                  <button
-                    key={option}
-                    type="button"
+        <div className="space-y-5 px-5 py-5">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Prize</p>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Winners"
+                type="number"
+                min={1}
+                disabled={disabled}
+                value={winnerCount}
+                className="tabular-nums"
+                onChange={(e) => {
+                  const n = Math.max(1, Number(e.target.value) || 1);
+                  const nextAmounts = [...amounts];
+                  while (nextAmounts.length < n) nextAmounts.push('');
+                  update({
+                    [winnerKey]: n,
+                    [amountsKey]: nextAmounts.slice(0, n),
+                  });
+                }}
+              />
+              <div>
+                <p className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Split</p>
+                <div className="inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-gray-600">
+                  {(['equal', 'individual'] as const).map((option) => {
+                    const selected = mode === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => update({ [modeKey]: option })}
+                        className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                          selected
+                            ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900'
+                            : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
+                        }`}
+                      >
+                        {option === 'equal' ? 'Equal' : 'By place'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {mode === 'equal' ? (
+                <div className="sm:col-span-2">
+                  <Input
+                    label="Prize pool"
                     disabled={disabled}
-                    onClick={() => update({ [modeKey]: option })}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                      selected
-                        ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900'
-                        : 'text-gray-600 dark:text-gray-300'
-                    }`}
-                  >
-                    {option === 'equal' ? 'Equal' : 'Custom'}
-                  </button>
-                );
-              })}
+                    value={draft[totalKey] as string}
+                    className="tabular-nums"
+                    onChange={(e) => update({ [totalKey]: e.target.value })}
+                  />
+                  <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    Split evenly across the winners.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+                  {Array.from({ length: winnerCount }, (_, i) => (
+                    <Input
+                      key={`${drawType}-amt-${i}`}
+                      label={placeLabel(i)}
+                      disabled={disabled}
+                      value={amounts[i] ?? ''}
+                      aria-label={`${placeLabel(i)} place prize`}
+                      className="tabular-nums"
+                      onChange={(e) => {
+                        const next = [...amounts];
+                        next[i] = e.target.value;
+                        update({ [amountsKey]: next });
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
-          {mode === 'equal' ? (
-            <label className="block text-sm sm:col-span-2">
-              <span className="text-xs text-gray-500">Prize</span>
+
+          <div className="border-t border-gray-100 pt-5 dark:border-gray-700/80">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Tickets from purchases</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Set the purchase amount to 0 if only Prize Wheel spins should award tickets.
+            </p>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <Input
+                label="Purchase amount"
                 disabled={disabled}
-                value={draft[totalKey] as string}
-                onChange={(e) => update({ [totalKey]: e.target.value })}
+                value={draft[thresholdKey] as string}
+                className="tabular-nums"
+                onChange={(e) => update({ [thresholdKey]: e.target.value })}
               />
-            </label>
-          ) : (
-            <div className="space-y-2 sm:col-span-2">
-              {Array.from({ length: winnerCount }, (_, i) => (
-                <label key={`${drawType}-amt-${i}`} className="block text-sm">
-                  <span className="text-xs text-gray-500">{placeLabel(i)}</span>
-                  <Input
-                    disabled={disabled}
-                    value={amounts[i] ?? ''}
-                    aria-label={`${placeLabel(i)} place prize`}
-                    onChange={(e) => {
-                      const next = [...amounts];
-                      next[i] = e.target.value;
-                      update({ [amountsKey]: next });
-                    }}
-                  />
-                </label>
-              ))}
+              <Input
+                label="Tickets awarded"
+                type="number"
+                min={0}
+                disabled={disabled}
+                value={draft[ticketsKey] as number}
+                className="tabular-nums"
+                onChange={(e) =>
+                  update({ [ticketsKey]: Math.max(0, Number(e.target.value) || 0) })
+                }
+              />
             </div>
-          )}
-          <label className="block text-sm">
-            <span className="text-xs text-gray-500">Spend</span>
-            <Input
-              disabled={disabled}
-              value={draft[thresholdKey] as string}
-              onChange={(e) => update({ [thresholdKey]: e.target.value })}
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="text-xs text-gray-500">Tickets</span>
-            <Input
-              type="number"
-              min={0}
-              disabled={disabled}
-              value={draft[ticketsKey] as number}
-              onChange={(e) =>
-                update({ [ticketsKey]: Math.max(0, Number(e.target.value) || 0) })
-              }
-            />
-          </label>
+          </div>
         </div>
       </section>
     );
@@ -359,21 +409,25 @@ function SettingsEditor({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         {renderPrizeSection('weekly')}
         {renderPrizeSection('monthly')}
       </div>
-      <div className="flex flex-wrap gap-x-6 gap-y-3 rounded-xl border border-gray-200 bg-white px-5 py-4 dark:border-gray-700 dark:bg-gray-800">
-        <label className="flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
-          <input
-            type="checkbox"
-            disabled={disabled}
-            checked={draft.prize_auto_credit}
-            onChange={(e) => update({ prize_auto_credit: e.target.checked })}
-          />
-          Auto-credit
-        </label>
-      </div>
+      <section className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-5 py-4 dark:border-gray-700 dark:bg-gray-800">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Auto-credit prizes</p>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            Credit winners as soon as a draw finishes. Turn this off to credit each prize from history.
+          </p>
+        </div>
+        <Switch
+          checked={draft.prize_auto_credit}
+          disabled={disabled}
+          onChange={(prize_auto_credit) => update({ prize_auto_credit })}
+          tone="emerald"
+          aria-label="Auto-credit prizes"
+        />
+      </section>
     </div>
   );
 }
@@ -488,23 +542,28 @@ export default function LuckyDrawSettingsPage() {
 
   const earlyEnabled = status?.global.early_draw_enabled !== false;
 
+  const navLink =
+    'text-sm font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
+
   return (
-    <div className="space-y-8 pb-12">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-50">Lucky Draw</h1>
-        <div className="flex items-center gap-4 text-sm font-medium">
+    <div className="mx-auto max-w-5xl space-y-8 pb-12">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-50">Lucky Draw</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Weekly Silver and monthly Gold draws, and how players earn tickets.
+          </p>
+        </div>
+        <nav className="flex items-center gap-4">
           {isSuperadmin && (
-            <Link
-              href="/dashboard/settings/lucky-draw-thresholds"
-              className="text-gray-500 hover:text-gray-900 dark:hover:text-gray-100"
-            >
+            <Link href="/dashboard/settings/lucky-draw-thresholds" className={navLink}>
               Thresholds
             </Link>
           )}
-          <Link href="/dashboard/settings/lucky-draw/history" className="text-primary">
+          <Link href="/dashboard/settings/lucky-draw/history" className={navLink}>
             History
           </Link>
-        </div>
+        </nav>
       </header>
 
       {isSuperadmin && (
@@ -512,7 +571,7 @@ export default function LuckyDrawSettingsPage() {
       )}
 
       {needsCompany && (
-        <p className="text-sm text-gray-500">Select a company.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Choose a company to see its draws.</p>
       )}
 
       {!needsCompany && isLoading && !status && <LoadingState />}
@@ -524,8 +583,13 @@ export default function LuckyDrawSettingsPage() {
       {!needsCompany && status && (
       <>
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Live</h2>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div>
+          <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Open draws</h2>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            Both draws close on their own. Run one early only after the minimums are met.
+          </p>
+        </div>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           <CycleCard
             title="Weekly"
             enabled={status?.settings.weekly_enabled ?? true}
@@ -551,8 +615,13 @@ export default function LuckyDrawSettingsPage() {
 
       {canEdit && draft && (
         <section className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Settings</h2>
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Settings</h2>
+              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                Prizes and the purchases that award tickets.
+              </p>
+            </div>
             <Button type="button" size="sm" disabled={savingConfig} onClick={() => void handleSaveConfig()}>
               {savingConfig ? 'Saving…' : 'Save'}
             </Button>

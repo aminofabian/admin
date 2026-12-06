@@ -12,6 +12,23 @@ import { LuckyDrawCompanyPicker } from '@/components/dashboard/settings/lucky-dr
 import { luckyDrawErrorMessage } from '@/lib/lucky-draw/normalize';
 import type { DrawHistoryEntry, DrawType } from '@/types/lucky-draw';
 
+function formatWhen(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+const TYPE_PILL = {
+  weekly: 'bg-slate-100 text-slate-700 dark:bg-slate-700/70 dark:text-slate-200',
+  monthly: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200',
+} as const;
+
 export default function LuckyDrawHistoryPage() {
   const router = useRouter();
   const { user, isLoading: isAuthLoading } = useAuth();
@@ -69,25 +86,44 @@ export default function LuckyDrawHistoryPage() {
   if (isAuthLoading) return <LoadingState />;
   if (!canOperate) return null;
 
+  const filters: { value: DrawType | ''; label: string }[] = [
+    { value: '', label: 'All' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
+  ];
+
   return (
-    <div className="space-y-6 pb-12">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-5xl space-y-8 pb-12">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-50">History</h1>
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-50">Draw history</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Completed weekly and monthly draws, and prizes still waiting to be credited.
+          </p>
         </div>
-        <div className="flex items-center gap-3">
-          <select
-            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950"
-            value={drawType}
-            onChange={(e) => setDrawType(e.target.value as DrawType | '')}
-          >
-            <option value="">All types</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 dark:border-gray-700 dark:bg-gray-800">
+            {filters.map((filter) => {
+              const selected = drawType === filter.value;
+              return (
+                <button
+                  key={filter.label}
+                  type="button"
+                  onClick={() => setDrawType(filter.value)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    selected
+                      ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900'
+                      : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
+                  }`}
+                >
+                  {filter.label}
+                </button>
+              );
+            })}
+          </div>
           <Link
             href="/dashboard/settings/lucky-draw"
-            className="text-sm font-medium text-primary hover:underline"
+            className="text-sm font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
           >
             Lucky Draw
           </Link>
@@ -99,7 +135,7 @@ export default function LuckyDrawHistoryPage() {
       )}
 
       {needsCompany && (
-        <p className="text-sm text-gray-500">Select a company to view its draw history.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Choose a company to see its draw history.</p>
       )}
 
       {!needsCompany && isLoading && history.length === 0 && <LoadingState />}
@@ -112,112 +148,151 @@ export default function LuckyDrawHistoryPage() {
       )}
 
       {!needsCompany && (history.length > 0 || (!isLoading && !error)) && (
-      <div className="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
-        <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-800">
-          <thead className="bg-gray-50 dark:bg-gray-900">
-            <tr>
-              <th className="px-3 py-2 text-left font-medium text-gray-500">Date</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-500">Type</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-500">Method</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-500">Tickets</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-500">Players</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-500">Winners</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-500">Prizes</th>
-              <th className="px-3 py-2 text-right font-medium text-gray-500" />
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+        <div className="overflow-x-auto">
+        <table className="min-w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-100 text-left text-[11px] font-medium uppercase tracking-wide text-gray-400 dark:border-gray-700/80">
+              <th className="px-4 py-3 font-medium">Completed</th>
+              <th className="px-4 py-3 font-medium">Draw</th>
+              <th className="px-4 py-3 font-medium">How</th>
+              <th className="px-4 py-3 text-right font-medium">Tickets</th>
+              <th className="px-4 py-3 text-right font-medium">Players</th>
+              <th className="px-4 py-3 text-right font-medium">Winners</th>
+              <th className="px-4 py-3 font-medium">Prizes</th>
+              <th className="px-4 py-3" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-900">
+          <tbody>
             {history.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-3 py-6 text-center text-gray-500">
+                <td colSpan={8} className="px-4 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
                   No completed draws yet.
                 </td>
               </tr>
             )}
-            {history.map((entry) => (
-              <tr key={entry.id}>
-                <td className="px-3 py-2 whitespace-nowrap">
-                  {new Date(entry.completed_at).toLocaleString()}
+            {history.map((entry) => {
+              const ranEarly =
+                Boolean(entry.scheduled_draw_at) &&
+                Date.parse(entry.scheduled_draw_at!) > Date.parse(entry.completed_at);
+              return (
+              <tr key={entry.id} className="border-t border-gray-100 dark:border-gray-700/80">
+                <td className="whitespace-nowrap px-4 py-3.5 text-gray-900 dark:text-gray-100">
+                  {formatWhen(entry.completed_at)}
                 </td>
-                <td className="px-3 py-2 capitalize">{entry.draw_type}</td>
-                <td className="px-3 py-2 capitalize">
+                <td className="px-4 py-3.5">
+                  <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${TYPE_PILL[entry.draw_type]}`}>
+                    {entry.draw_type}
+                  </span>
+                </td>
+                <td className="px-4 py-3.5 capitalize text-gray-700 dark:text-gray-200">
                   {entry.draw_method}
-                  {entry.scheduled_draw_at &&
-                  Date.parse(entry.scheduled_draw_at) > Date.parse(entry.completed_at) ? (
+                  {ranEarly ? (
                     <span className="mt-0.5 block text-xs font-normal normal-case text-amber-700 dark:text-amber-300">
-                      Ran early. Was scheduled{' '}
-                      {new Date(entry.scheduled_draw_at).toLocaleString()}
+                      Ran early · was {formatWhen(entry.scheduled_draw_at!)}
                     </span>
                   ) : null}
                 </td>
-                <td className="px-3 py-2">{entry.ticket_count}</td>
-                <td className="px-3 py-2">{entry.player_count}</td>
-                <td className="px-3 py-2">{entry.winners?.length ?? 0}</td>
-                <td className="px-3 py-2 capitalize">{entry.prize_status ?? '—'}</td>
-                <td className="px-3 py-2 text-right">
+                <td className="px-4 py-3.5 text-right tabular-nums text-gray-700 dark:text-gray-200">
+                  {entry.ticket_count.toLocaleString()}
+                </td>
+                <td className="px-4 py-3.5 text-right tabular-nums text-gray-700 dark:text-gray-200">
+                  {entry.player_count.toLocaleString()}
+                </td>
+                <td className="px-4 py-3.5 text-right tabular-nums text-gray-700 dark:text-gray-200">
+                  {entry.winners?.length ?? 0}
+                </td>
+                <td className="px-4 py-3.5 capitalize text-gray-700 dark:text-gray-200">{entry.prize_status ?? '—'}</td>
+                <td className="px-4 py-3.5 text-right">
                   <button
                     type="button"
-                    className="text-primary hover:underline"
+                    className="text-sm font-medium text-primary hover:underline"
                     onClick={() => openDetail(entry)}
                   >
                     Details
                   </button>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
+        </div>
       </div>
       )}
 
       {historyDetail && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40" role="dialog">
-          <div className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl dark:bg-gray-950">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold capitalize text-gray-900 dark:text-gray-50">
-                  {historyDetail.draw_type} draw #{historyDetail.id}
-                </h2>
-                <p className="mt-1 text-sm capitalize text-gray-500">
-                  {historyDetail.draw_method} ·{' '}
-                  {new Date(historyDetail.completed_at).toLocaleString()}
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/40"
+          role="presentation"
+          onClick={() => useLuckyDrawStore.setState({ historyDetail: null })}
+        >
+          <div
+            className="flex h-full w-full max-w-md flex-col bg-white shadow-xl dark:bg-gray-900"
+            role="dialog"
+            aria-labelledby="draw-history-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 id="draw-history-title" className="text-base font-semibold capitalize text-gray-900 dark:text-gray-50">
+                    {historyDetail.draw_type} draw
+                  </h2>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${TYPE_PILL[historyDetail.draw_type]}`}>
+                    {historyDetail.draw_type === 'weekly' ? 'Silver' : 'Gold'}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  <span className="capitalize">{historyDetail.draw_method}</span>
+                  {' · '}
+                  {formatWhen(historyDetail.completed_at)}
                   {historyDetail.scheduled_draw_at &&
-                  Date.parse(historyDetail.scheduled_draw_at) >
-                    Date.parse(historyDetail.completed_at)
-                    ? ` · ran early (scheduled ${new Date(historyDetail.scheduled_draw_at).toLocaleString()})`
+                  Date.parse(historyDetail.scheduled_draw_at) > Date.parse(historyDetail.completed_at)
+                    ? ` · ran early, was ${formatWhen(historyDetail.scheduled_draw_at)}`
                     : ''}
                 </p>
               </div>
               <button
                 type="button"
-                className="text-sm text-gray-500 hover:underline"
+                className="rounded-md px-2 py-1 text-sm text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-gray-100"
                 onClick={() => useLuckyDrawStore.setState({ historyDetail: null })}
               >
                 Close
               </button>
             </div>
 
-            <table className="mt-6 w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500">
-                  <th className="py-1">Pos</th>
-                  <th className="py-1">Player</th>
-                  <th className="py-1">Prize</th>
-                  <th className="py-1">Status</th>
-                  <th className="py-1" />
-                </tr>
-              </thead>
-              <tbody>
-                {(historyDetail.winners ?? []).map((w) => (
-                  <tr
-                    key={w.id}
-                    className="border-t border-gray-100 dark:border-gray-900"
-                  >
-                    <td className="py-2">{w.position}</td>
-                    <td className="py-2">{w.player_username}</td>
-                    <td className="py-2">${w.prize_amount}</td>
-                    <td className="py-2 capitalize">{w.prize_status}</td>
-                    <td className="py-2 text-right">
+            <dl className="grid grid-cols-2 border-b border-gray-100 dark:border-gray-800">
+              <div className="px-5 py-4">
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Tickets</dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums text-gray-900 dark:text-gray-50">
+                  {historyDetail.ticket_count.toLocaleString()}
+                </dd>
+              </div>
+              <div className="border-l border-gray-100 px-5 py-4 dark:border-gray-800">
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Players</dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums text-gray-900 dark:text-gray-50">
+                  {historyDetail.player_count.toLocaleString()}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Winners</h3>
+              {(historyDetail.winners ?? []).length === 0 ? (
+                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">No winners recorded.</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-gray-100 dark:divide-gray-800">
+                  {(historyDetail.winners ?? []).map((w) => (
+                    <li key={w.id} className="flex items-center gap-3 py-3">
+                      <span className="w-8 shrink-0 text-sm tabular-nums text-gray-400">{w.position}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{w.player_username}</p>
+                        <p className="mt-0.5 text-xs capitalize text-gray-500 dark:text-gray-400">{w.prize_status}</p>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-50">
+                        ${w.prize_amount}
+                      </p>
                       {w.prize_status === 'pending' && (
                         <Button
                           type="button"
@@ -228,11 +303,11 @@ export default function LuckyDrawHistoryPage() {
                           {creditingId === w.id ? '…' : 'Credit'}
                         </Button>
                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
       )}

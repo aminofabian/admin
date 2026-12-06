@@ -34,24 +34,30 @@ export function LuckyDrawCompanyPicker({
   }, []);
 
   return (
-    <div className="max-w-md space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
-      <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Company</p>
-      <p className="text-xs text-gray-600 dark:text-gray-400">
-        Super Admin must choose a company. Each company has its own weekly and monthly draw.
-      </p>
-      <Select
-        value={value == null ? '' : String(value)}
-        onChange={(next) => onChange(next ? Number(next) : null)}
-        options={[
-          { value: '', label: 'Select a company…' },
-          ...companies.map((company) => ({
-            value: String(company.id),
-            label: company.project_name || company.username,
-          })),
-        ]}
-        placeholder="Select a company…"
-        isLoading={isLoading}
-      />
+    <div className="rounded-xl border border-gray-200 bg-white px-5 py-4 dark:border-gray-700 dark:bg-gray-800">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Company</p>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            Each company runs its own weekly and monthly draw.
+          </p>
+        </div>
+        <div className="w-full sm:w-72">
+          <Select
+            value={value == null ? '' : String(value)}
+            onChange={(next) => onChange(next ? Number(next) : null)}
+            options={[
+              { value: '', label: 'Select a company…' },
+              ...companies.map((company) => ({
+                value: String(company.id),
+                label: company.project_name || company.username,
+              })),
+            ]}
+            placeholder="Select a company…"
+            isLoading={isLoading}
+          />
+        </div>
+      </div>
     </div>
   );
 }
