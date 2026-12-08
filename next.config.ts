@@ -39,6 +39,10 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'api.serverhub.biz',
       },
+      {
+        protocol: 'https',
+        hostname: 'serverhub.biz',
+      },
       ...mediaHostPatterns,
     ],
   },

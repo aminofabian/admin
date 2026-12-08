@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { ADMIN_PROJECT_DOMAINS } from '@/lib/constants/admin-project-domains';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.serverhub.biz';
 
@@ -8,10 +9,7 @@ const DASHBOARD_GAMES_URL = `${BACKEND_URL}/users/dashboard-games/`;
  * Explicit overrides for hosts that don't follow admin.<project> pattern
  * (e.g. staging servers like bitslot.serverhub.biz)
  */
-const DOMAIN_OVERRIDES: Record<string, string> = {
-  'bitslot.serverhub.biz': 'https://staging.bitslot.cc',
-  'playltc-beta.serverhub.biz': 'https://beta.playltc.com',
-};
+const DOMAIN_OVERRIDES: Record<string, string> = ADMIN_PROJECT_DOMAINS;
 
 /**
  * Derives project domain from host.
@@ -22,8 +20,9 @@ const DOMAIN_OVERRIDES: Record<string, string> = {
 function mapToProjectDomain(incomingDomain: string | undefined, host: string): string | undefined {
   const hostname = host.split(':')[0];
 
-  // Check explicit overrides first
-  for (const [adminHost, projectDomain] of Object.entries(DOMAIN_OVERRIDES)) {
+  // Longer hosts first so bitslot-beta does not match a shorter bitslot host.
+  const overrides = Object.entries(DOMAIN_OVERRIDES).sort((a, b) => b[0].length - a[0].length);
+  for (const [adminHost, projectDomain] of overrides) {
     if (hostname.includes(adminHost)) {
       console.log(`✅ Host mapped: ${host} -> ${projectDomain}`);
       return projectDomain;
