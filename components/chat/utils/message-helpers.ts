@@ -269,6 +269,37 @@ export const formatMessageDate = (dateString: string): string => {
   });
 };
 
+/**
+ * Automated lucky-draw win copy, e.g.
+ * "$100.00 won from Weekly Lucky Draw (place 1). Prize credit is pending."
+ * "$100.00 won from Monthly Lucky Draw (place 1). Balance: $1432.20"
+ */
+const LUCKY_DRAW_WIN_RE =
+  /(?:\$[\d,]+(?:\.\d+)?\s+won from|won\s+\$[\d,]+(?:\.\d+)?\s+from)\s+(?:the\s+)?(?:weekly\s+|monthly\s+)?lucky\s*draws?\b/i;
+
+function plainLuckyDrawText(text: string): string {
+  return stripHtml(text)
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Lucky draw prize credit (pending or posted to balance). */
+export const isLuckyDrawMessage = (message: {
+  text: string;
+  type?: string;
+}): boolean => {
+  const messageTypeLower = message.type?.toLowerCase() ?? "";
+  if (
+    messageTypeLower.includes("lucky_draw") ||
+    messageTypeLower === "lucky_draw_notification"
+  ) {
+    return true;
+  }
+  if (!message.text) return false;
+  return LUCKY_DRAW_WIN_RE.test(plainLuckyDrawText(message.text));
+};
+
 /** Prize wheel / roulette auto chat (daily bonus, spin wins, balance prizes). */
 export const isPrizeWheelMessage = (message: {
   text: string;
@@ -316,6 +347,7 @@ export const isPurchaseNotification = (message: {
 }): boolean => {
   if (!message.text) return false;
   if (isSignupBonusChatCopy(message)) return false;
+  if (isLuckyDrawMessage(message)) return false;
 
   // Strip HTML tags for pattern matching
   const textWithoutHtml = stripHtml(message.text).toLowerCase().trim();
@@ -543,10 +575,11 @@ export const isAutoMessage = (message: {
     /manual withdraw/i,
   ];
 
-  // Don't treat purchase / prize wheel / Binpay verification as auto messages - they have their own handlers
+  // Don't treat purchase / prize wheel / lucky draw / Binpay verification as auto messages - they have their own handlers
   if (
     isPurchaseNotification(message) ||
     isPrizeWheelMessage(message) ||
+    isLuckyDrawMessage(message) ||
     isKycVerificationMessage(message)
   ) {
     return false;
@@ -603,7 +636,8 @@ export const isAutoMessage = (message: {
   if (
     message.userId === 0 &&
     !isPurchaseNotification(message) &&
-    !isPrizeWheelMessage(message)
+    !isPrizeWheelMessage(message) &&
+    !isLuckyDrawMessage(message)
   ) {
     return true;
   }
@@ -632,6 +666,7 @@ interface TransactionDetails {
     | "redeem"
     | "balance_transfer"
     | "prize_wheel"
+    | "lucky_draw"
     | null;
   amount: string | null;
   credits: string | null;
@@ -793,7 +828,9 @@ export const parseTransactionMessage = (
   // Determine transaction type based on text patterns (order matters - more specific first)
 
   // Rule 1: Always check for specific automated transaction keywords first
-  if (cleanText.includes("credited by admin")) {
+  if (isLuckyDrawMessage({ text, type: messageType })) {
+    result.type = "lucky_draw";
+  } else if (cleanText.includes("credited by admin")) {
     result.type = "credit_added";
   } else if (
     cleanText.includes("earned a referral bonus") ||
@@ -883,6 +920,7 @@ export type TransactionVisualKind =
   | "recharge"
   | "redeem"
   | "prize_wheel"
+  | "lucky_draw"
   | "manual";
 
 export function transactionTypeToVisualKind(
@@ -899,6 +937,8 @@ export function transactionTypeToVisualKind(
       return "redeem";
     case "prize_wheel":
       return "prize_wheel";
+    case "lucky_draw":
+      return "lucky_draw";
     case "balance_transfer":
       // Money moved between the player's own balances: neutral manual tint.
       return "manual";
@@ -922,6 +962,8 @@ export function getTransactionTextColorClass(
       return "text-orange-600 dark:text-orange-400";
     case "prize_wheel":
       return "text-amber-600 dark:text-amber-400";
+    case "lucky_draw":
+      return "text-green-600 dark:text-green-400";
     default:
       return "text-purple-600 dark:text-purple-400";
   }
@@ -940,6 +982,8 @@ export function getTransactionCardClass(kind: TransactionVisualKind): string {
       return "bg-orange-500/10 border-orange-500/30";
     case "prize_wheel":
       return "bg-amber-500/10 border-amber-500/30";
+    case "lucky_draw":
+      return "bg-green-500/10 border-green-500/30";
     default:
       return "bg-purple-500/10 border-purple-500/30";
   }
@@ -985,10 +1029,25 @@ export const formatTransactionMessage = (
   const boldClass = `text-[0.92em] font-bold ${colorClass}`;
 
   // Unbold labels before wrapping amounts so "Balance:" stays plain while $ amounts get color
-  const unboldLabels = textWithoutHeading.replace(
+  let unboldLabels = textWithoutHeading.replace(
     /<b>\s*((?:New Game )?(?:Balance:|Credits:|Winnings:))\s*<\/b>/gi,
     "$1",
   );
+
+  // Lucky-draw wins often arrive as plain sentences. Give them the same
+  // amount tint and Balance line break as the other ledger cards.
+  if (details.type === "lucky_draw") {
+    unboldLabels = unboldLabels.replace(
+      /([^\n>])\s+(Balance:)/gi,
+      "$1<br />$2",
+    );
+    if (!/<b[\s>]/i.test(unboldLabels)) {
+      unboldLabels = unboldLabels.replace(
+        /\$[\d,]+\.\d{2}/g,
+        (amount) => `<b>${amount}</b>`,
+      );
+    }
+  }
 
   return unboldLabels.replace(
     /<b>(.*?)<\/b>/g,
@@ -1023,7 +1082,8 @@ export function automatedSidebarPreviewClass(text: string): string | null {
   if (
     isAutoMessage(message) ||
     isPurchaseNotification(message) ||
-    isPrizeWheelMessage(message)
+    isPrizeWheelMessage(message) ||
+    isLuckyDrawMessage(message)
   ) {
     const details = parseTransactionMessage(decoded);
     return getTransactionTextColorClass(

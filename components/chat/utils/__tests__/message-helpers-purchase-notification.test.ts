@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   automatedSidebarPreviewClass,
+  formatTransactionMessage,
   getBinpayVerificationKind,
   getTransactionCardClass,
   getTransactionTextColorClass,
   isAutoMessage,
   isKycVerificationMessage,
+  isLuckyDrawMessage,
   isPurchaseNotification,
   isPrizeWheelMessage,
   parseKycMessage,
@@ -199,6 +201,47 @@ describe('isPrizeWheelMessage', () => {
         type: 'message',
       }),
     ).toBe(true);
+  });
+});
+
+describe('isLuckyDrawMessage', () => {
+  it('renders a pending weekly win as a centered money card, not a chat bubble', () => {
+    const msg = {
+      text: '$100.00 won from Weekly Lucky Draw (place 1). Prize credit is pending.',
+      type: 'message' as const,
+      sender: 'admin' as const,
+    };
+    expect(isLuckyDrawMessage(msg)).toBe(true);
+    expect(isPurchaseNotification(msg)).toBe(false);
+    expect(isPrizeWheelMessage(msg)).toBe(false);
+    expect(isAutoMessage(msg)).toBe(false);
+    expect(parseTransactionMessage(msg.text).type).toBe('lucky_draw');
+    expect(transactionTypeToVisualKind('lucky_draw')).toBe('lucky_draw');
+    expect(getTransactionTextColorClass('lucky_draw')).toContain('green');
+    expect(getTransactionCardClass('lucky_draw')).toContain('green');
+  });
+
+  it('renders a credited win with a balance line like other ledger cards', () => {
+    const text = '<b>$100.00</b> won from Weekly Lucky Draw (place 1). Balance: <b>$1432.20</b>';
+    expect(isLuckyDrawMessage({ text, type: 'message' })).toBe(true);
+    expect(parseTransactionMessage(text).type).toBe('lucky_draw');
+    const formatted = formatTransactionMessage({ text });
+    expect(formatted).toContain('text-green-600');
+    expect(formatted).toContain('$100.00');
+    expect(formatted).toContain('Balance:');
+    expect(formatted).toMatch(/<br\s*\/?>\s*Balance:/i);
+  });
+
+  it('matches a monthly draw and plain balance copy', () => {
+    const text = '$50.00 won from Monthly Lucky Draw (place 2). Balance: $500.00';
+    expect(isLuckyDrawMessage({ text })).toBe(true);
+    expect(automatedSidebarPreviewClass(text)).toContain('text-green-600');
+  });
+
+  it('leaves ordinary lucky-draw chat as a normal message', () => {
+    const text = 'when is the next lucky draw?';
+    expect(isLuckyDrawMessage({ text, type: 'message', sender: 'player' })).toBe(false);
+    expect(automatedSidebarPreviewClass(text)).toBeNull();
   });
 });
 

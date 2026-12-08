@@ -2,6 +2,7 @@ import type { ChatMessage } from '@/types';
 import {
   isAutoMessage,
   isKycVerificationMessage,
+  isLuckyDrawMessage,
   isPrizeWheelMessage,
   isPurchaseNotification,
   parseTransactionMessage,
@@ -25,6 +26,7 @@ export interface MessageClassification {
   isAuto: boolean;
   isPurchase: boolean;
   isPrizeWheel: boolean;
+  isLuckyDraw: boolean;
   isKyc: boolean;
   /** True when the message renders as a centred system/transaction card. */
   isSystemMessage: boolean;
@@ -49,14 +51,16 @@ export function classifyMessage(message: ChatMessage): MessageClassification {
   const isKyc = isKycVerificationMessage(message);
   const isPurchase = isPurchaseNotification(message);
   const isPrizeWheel = isPrizeWheelMessage(message);
+  const isLuckyDraw = isLuckyDrawMessage(message);
   const isAuto = isAutoMessage(message);
 
   const classification: MessageClassification = {
     isAuto,
     isPurchase,
     isPrizeWheel,
+    isLuckyDraw,
     isKyc,
-    isSystemMessage: isAuto || isPurchase || isPrizeWheel || isKyc,
+    isSystemMessage: isAuto || isPurchase || isPrizeWheel || isLuckyDraw || isKyc,
   };
 
   holder.classification.set(message, classification);
