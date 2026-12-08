@@ -1,3 +1,5 @@
+import { ADMIN_PROJECT_DOMAINS, projectDomainForAdminHost } from '@/lib/constants/admin-project-domains';
+
 /**
  * Extracts and normalizes the domain from a URL
  * Examples:
@@ -35,11 +37,7 @@ export function extractDomainFromUrl(url: string): string {
  * Domain mapping for admin panel -> project domain
  * Maps admin panel hostnames to their corresponding project domains
  */
-const DOMAIN_MAPPINGS: Record<string, string> = {
-  'bitslot.serverhub.biz': 'https://staging.bitslot.cc',
-  /** Admin host → project domain (dashboard-games looks up by project domain, not admin URL) */
-  'playltc-beta.serverhub.biz': 'https://beta.playltc.com',
-};
+const DOMAIN_MAPPINGS: Record<string, string> = ADMIN_PROJECT_DOMAINS;
 
 /**
  * Gets the current domain from window.location
@@ -192,6 +190,11 @@ export function getPlayerFrontendUrl(): string | null {
   }
   
   const hostname = window.location.hostname.toLowerCase();
+
+  const mappedProject = projectDomainForAdminHost(hostname);
+  if (mappedProject) {
+    return `${mappedProject}/login`;
+  }
   
   // Skip localhost and superadmin domains
   if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.startsWith('localhost:') || hostname.startsWith('127.0.0.1:')) {
