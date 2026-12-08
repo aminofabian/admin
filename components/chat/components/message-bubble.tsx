@@ -128,12 +128,12 @@ export const MessageBubble = memo(function MessageBubble({
   // Memoised per message object: the parent list already classified this same
   // object to decide on the avatar, so this is a cache hit rather than a second
   // full pass of the four classifiers.
-  const { isKyc, isAuto, isPurchase, isPrizeWheel } = classifyMessage(message);
+  const { isKyc, isAuto, isPurchase, isPrizeWheel, isLuckyDraw } = classifyMessage(message);
 
   if (isKyc) {
     return <KycVerificationMessage message={message} />;
   }
-  if (isAuto || isPurchase || isPrizeWheel) {
+  if (isAuto || isPurchase || isPrizeWheel || isLuckyDraw) {
     return (
       <TransactionMessage message={message} isPurchase={isPurchase} />
     );
@@ -277,6 +277,7 @@ function TransactionMessage({ message, isPurchase }: {
   const isRedeem = details.type === 'redeem';
   const isCashout = details.type === 'cashout';
   const isPrizeWheel = details.type === 'prize_wheel';
+  const isLuckyDraw = details.type === 'lucky_draw';
 
   const formattedMessage = formatTransactionMessage(
     {
@@ -305,7 +306,7 @@ function TransactionMessage({ message, isPurchase }: {
           />
           {message.time && (
             <div className="flex items-center justify-center gap-1.5 mt-1.5">
-              <span className={`text-[10px] md:text-xs font-medium ${isPurchase || isRecharge || isRedeem || isCashout || isPrizeWheel ? 'text-muted-foreground/80' : 'text-muted-foreground/60 italic'}`}>
+              <span className={`text-[10px] md:text-xs font-medium ${isPurchase || isRecharge || isRedeem || isCashout || isPrizeWheel || isLuckyDraw ? 'text-muted-foreground/80' : 'text-muted-foreground/60 italic'}`}>
                 {message.time}
               </span>
             </div>
