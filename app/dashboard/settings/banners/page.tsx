@@ -24,6 +24,7 @@ import {
 import { BannerForm, ErrorState, EmptyState } from '@/components/features';
 import { formatDate } from '@/lib/utils/formatters';
 import type { Banner, CreateBannerRequest, UpdateBannerRequest } from '@/types';
+import { resolveBannerImageUrl } from '@/lib/utils/banner-image';
 
 const SECTION_TITLE = 'Banners';
 const ADD_BUTTON_LABEL = 'Add Banner';
@@ -121,7 +122,7 @@ function BannersTableRow({
   onDelete: (item: Banner) => void;
 }) {
   // Prefer web_banner, fallback to mobile_banner
-  const thumbnailUrl = banner.web_banner || banner.mobile_banner;
+  const thumbnailUrl = resolveBannerImageUrl(banner.web_banner || banner.mobile_banner);
 
   return (
     <TableRow className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/50">

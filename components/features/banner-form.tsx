@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Banner, CreateBannerRequest, UpdateBannerRequest } from '@/types';
+import { resolveBannerImageUrl } from '@/lib/utils/banner-image';
 
 interface BannerFormProps {
   onSubmit: (data: CreateBannerRequest | UpdateBannerRequest) => Promise<void>;
@@ -447,8 +448,10 @@ export function BannerForm({ onSubmit, onCancel, initialData }: BannerFormProps)
       const { TOKEN_KEY } = await import('@/lib/constants/api');
       const token = storage.get(TOKEN_KEY);
       
-      // Use Next.js API route to proxy the image fetch (avoids CORS)
-      const proxyUrl = `/api/banner-image-proxy?url=${encodeURIComponent(url)}`;
+      // Use Next.js API route to proxy the image fetch (avoids CORS).
+      // Resolve first so relative /media paths and api.serverhub.biz URLs
+      // hit the host that actually serves banner files.
+      const proxyUrl = `/api/banner-image-proxy?url=${encodeURIComponent(resolveBannerImageUrl(url))}`;
       
       const response = await fetch(proxyUrl, {
         method: 'GET',
@@ -681,6 +684,11 @@ export function BannerForm({ onSubmit, onCancel, initialData }: BannerFormProps)
     onCancel();
   };
 
+  const webPreviewSrc = resolveBannerImageUrl(previews.web_banner || initialData?.web_banner);
+  const mobilePreviewSrc = resolveBannerImageUrl(
+    previews.mobile_banner || initialData?.mobile_banner,
+  );
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
@@ -763,26 +771,28 @@ export function BannerForm({ onSubmit, onCancel, initialData }: BannerFormProps)
           )}
           
           {/* Image Preview */}
-          {(previews.web_banner || initialData?.web_banner) && (
+          {webPreviewSrc && (
             <div className="mt-3">
               <div className="hidden sm:block">
                 <div className="max-h-[85vh] overflow-hidden rounded-lg border border-gray-200 dark:border-gray-600">
                   <Image
-                    src={previews.web_banner || initialData?.web_banner || ''}
+                    src={webPreviewSrc}
                     alt="Web banner preview (desktop)"
                     width={800}
                     height={600}
                     className="w-full max-h-[85vh] object-contain"
+                    unoptimized
                   />
                 </div>
               </div>
               <div className="sm:hidden">
                 <Image
-                  src={previews.web_banner || initialData?.web_banner || ''}
+                  src={webPreviewSrc}
                   alt="Web banner preview (mobile view)"
                   width={400}
                   height={128}
                   className="max-w-full h-32 object-cover rounded-lg border border-gray-200 dark:border-gray-600"
+                  unoptimized
                 />
               </div>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -825,26 +835,28 @@ export function BannerForm({ onSubmit, onCancel, initialData }: BannerFormProps)
           )}
           
           {/* Image Preview */}
-          {(previews.mobile_banner || initialData?.mobile_banner) && (
+          {mobilePreviewSrc && (
             <div className="mt-3">
               <div className="block sm:hidden">
                 <div className="max-h-[65vh] overflow-hidden rounded-lg border border-gray-200 dark:border-gray-600">
                   <Image
-                    src={previews.mobile_banner || initialData?.mobile_banner || ''}
+                    src={mobilePreviewSrc}
                     alt="Mobile banner preview (mobile)"
                     width={400}
                     height={600}
                     className="w-full max-h-[65vh] object-contain"
+                    unoptimized
                   />
                 </div>
               </div>
               <div className="hidden sm:block">
                 <Image
-                  src={previews.mobile_banner || initialData?.mobile_banner || ''}
+                  src={mobilePreviewSrc}
                   alt="Mobile banner preview (desktop view)"
                   width={400}
                   height={128}
                   className="max-w-full h-32 object-cover rounded-lg border border-gray-200 dark:border-gray-600"
+                  unoptimized
                 />
               </div>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">

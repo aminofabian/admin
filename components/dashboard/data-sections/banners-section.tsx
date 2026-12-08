@@ -19,6 +19,7 @@ import { BannerForm } from '@/components/features';
 import { LoadingState, ErrorState } from '@/components/features';
 import { formatDate } from '@/lib/utils/formatters';
 import type { Banner, CreateBannerRequest, UpdateBannerRequest } from '@/types';
+import { resolveBannerImageUrl } from '@/lib/utils/banner-image';
 
 export function BannersSection() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -229,11 +230,12 @@ export function BannersSection() {
                       {banner.web_banner || banner.mobile_banner ? (
                         <div className="relative overflow-hidden border border-border/30 shadow-sm">
                           <Image
-                            src={banner.web_banner || banner.mobile_banner || ''}
+                            src={resolveBannerImageUrl(banner.web_banner || banner.mobile_banner)}
                             alt={`${banner.title} preview`}
                             width={64}
                             height={40}
                             className="w-16 h-10 object-cover"
+                            unoptimized
                           />
                         </div>
                       ) : (
